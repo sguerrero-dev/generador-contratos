@@ -1,0 +1,323 @@
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = n => Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+// ---------- Números en letras ----------
+const UNI = 'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(' ');
+const DEC = ['', '', '', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+const CEN = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+const apoc = s => s.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
+function letras(n) {
+  n = Math.round(n);
+  if (n < 30) return UNI[n];
+  if (n < 100) return DEC[n / 10 | 0] + (n % 10 ? ' y ' + UNI[n % 10] : '');
+  if (n === 100) return 'cien';
+  if (n < 1000) return CEN[n / 100 | 0] + (n % 100 ? ' ' + letras(n % 100) : '');
+  if (n < 1e6) { const m = Math.floor(n / 1000), r = n % 1000; return (m === 1 ? 'mil' : apoc(letras(m)) + ' mil') + (r ? ' ' + letras(r) : ''); }
+  const m = Math.floor(n / 1e6), r = n % 1e6;
+  return (m === 1 ? 'un millón' : apoc(letras(m)) + ' millones') + (r ? ' ' + letras(r) : '');
+}
+const enPesos = n => (apoc(letras(n)) + (n >= 1e6 && n % 1e6 === 0 ? ' de' : '') + (Math.round(n) === 1 ? ' peso' : ' pesos')).toUpperCase();
+const cant = s => { const n = aNum(s); return n == null ? '' : apoc(letras(n)); };
+const pctLetras = s => { const n = aNum(s); if (n == null) return ''; const [a, b] = String(n).split('.'); return letras(+a) + (b ? ' coma ' + letras(+b) : ''); };
+const ORD = ['', 'segundo', 'tercer', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo'];
+
+// ---------- Campos ----------
+// [id, etiqueta, valor inicial, ancho completo, solo para]
+const GRUPOS = [
+  ['Cliente', [['cliente', 'Nombre o razón social', '', 1], ['nit', 'NIT', '', 0, 'empresa'], ['repLegal', 'Representante legal', '', 0, 'empresa'], ['cc', 'Cédula'], ['ccDe', 'Expedida en'], ['domicilio', 'Domicilio (ciudad y departamento)', '', 1], ['tel', 'Teléfono'], ['correo', 'Correo electrónico']]],
+  ['Dónde se instala', [['dirInst', 'Dirección de instalación', '', 1], ['ciudadInst', 'Ciudad de instalación'], ['nSistemas', 'Cantidad de sistemas', '1'], ['dirNotif', 'Dirección para notificaciones (vacía = la de instalación)', '', 1], ['ciudadNotif', 'Ciudad para notificaciones (vacía = el domicilio)', '', 1]]],
+  ['Oferta y equipos', [['numCot', 'Cotización No.'], ['fechaCot', 'Fecha de la cotización'], ['kwp', 'Potencia (kWp)'], ['gen', 'Generación promedio (kWh-mes)'], ['nPaneles', 'Paneles'], ['wPanel', 'Potencia del panel (W)'], ['marcaPanel', 'Marca de paneles', 'ZN-SHINE - GL o Trina Solar o JA Solar', 1], ['inversores', 'Inversores', '', 1], ['marcaInv', 'Marca del inversor', 'GoodWe'], ['marcaEstr', 'Marca de la estructura', 'STAK']]],
+  ['Plazos (días calendario)', [['dDis', 'Diseño'], ['dPro', 'Procura'], ['dIns', 'Instalación'], ['dPru', 'Pruebas y puesta en servicio']]],
+  ['Garantías (años)', [['garPan', 'Paneles, fabricación', '12'], ['garGen', 'Paneles, producción', '30'], ['garInv', 'Inversores', '10'], ['garMat', 'Materiales e instalación', '2'], ['garEst', 'Estructura', '10']]],
+];
+const SALVA = [['salvaRep', 'Representante legal', 'Marjorie Katherine Jiménez Guerra', 1], ['salvaCC', 'Cédula (número y ciudad)', '', 1], ['salvaDir', 'Dirección', 'Calle 96 # 46-99 Oficina 103', 1], ['salvaTel', 'Teléfono'], ['salvaCorreo', 'Correo', 'mkjimenez@salva-energy.com']];
+const ETQ = {}; [...GRUPOS.flatMap(g => g[1]), ...SALVA].forEach(c => { ETQ[c[0]] = c[1].replace(/ \(vac.*/, ''); });
+ETQ.bateria = 'Descripción de las baterías'; ETQ.salvaCC = 'Cédula del representante de Salva'; ETQ.salvaTel = 'Teléfono de Salva'; ETQ.cc = 'Cédula del cliente'; ETQ.ccDe = 'Ciudad de expedición de la cédula';
+const HITOS = ['a la firma del presente Contrato con la debida presentación de las pólizas', 'con la llegada de paneles', 'con la llegada de inversores', 'con la puesta en servicio'];
+
+const nuevo = () => {
+  const v = {}; for (const [, cs] of GRUPOS) for (const c of cs) v[c[0]] = c[2] || '';
+  v.bateria = '';
+  return { v, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, of: null, archivo: '' };
+};
+let E = nuevo(), S = {}, undo = [];
+for (const c of SALVA) S[c[0]] = c[2] || '';
+try { Object.assign(S, JSON.parse(localStorage.getItem('contratos-salva') || '{}')); } catch (e) {}
+const val = k => (k in S ? S[k] : E.v[k] || '').trim();
+
+// ---------- Cálculos ----------
+function totales() {
+  const s = { a: E.filas.reduce((t, f) => t + (f.a || 0), 0), c: E.filas.reduce((t, f) => t + (f.c || 0), 0) };
+  return E.total && Math.abs(E.total.a - s.a) <= 5 && Math.abs(E.total.c - s.c) <= 5 ? E.total : s; // la oferta puede diferir $1 por redondeo
+}
+const precio = () => { const t = totales(); return E.iva ? t.c : t.a; };
+const sumaPct = () => Math.round(E.pagos.reduce((t, p) => t + (aNum(p.pct) || 0), 0) * 100) / 100;
+function montos() { // el último pago ajusta el redondeo para que la suma dé exacta
+  const T = precio(), m = E.pagos.map(p => Math.round(T * (aNum(p.pct) || 0) / 100));
+  if (m.length && sumaPct() === 100) m[m.length - 1] = T - m.slice(0, -1).reduce((a, b) => a + b, 0);
+  return m;
+}
+// dato -> { t: texto, c: campo que lo alimenta }
+function dato(k) {
+  let m;
+  if (m = k.match(/^p(\d+)\.(\w+)$/)) {
+    const i = +m[1], p = E.pagos[i], x = montos()[i], f = 'pago' + i;
+    return { ord: { t: i ? `Un ${ORD[i] || (i + 1) + '.º'} pago por el` : 'Un anticipo del' }, pl: { t: pctLetras(p.pct), c: f }, pct: { t: p.pct, c: f }, let: { t: x ? enPesos(x) : '', c: 'tabla' }, val: { t: x ? pesos(x) : '', c: 'tabla' }, h: { t: p.h, c: f } }[m[2]];
+  }
+  if (k.endsWith('#')) return { t: val(k.slice(0, -1)), c: k.slice(0, -1), d: 1 };
+  if (/^d(Dis|Pro|Ins|Pru)$/.test(k)) return { t: cant(val(k)), c: k };
+  if (m = k.match(/^(gar\w+)L$/)) return { t: cant(val(m[1])), c: m[1] };
+  const P = totales();
+  switch (k) {
+    case 'CLIENTE': return { t: val('cliente').toUpperCase(), c: 'cliente', d: 1 };
+    case 'razonSocial': return { t: E.tipo === 'empresa' ? ' (RAZÓN SOCIAL)' : '', o: 1 };
+    case 'nSist': { const n = aNum(val('nSistemas')) || 1; return { t: n === 1 ? 'un Sistema' : apoc(letras(n)) + ' Sistemas', c: 'nSistemas' }; }
+    case 'dirNotif': return { t: val(k) || val('dirInst'), c: val(k) ? k : 'dirInst' };
+    case 'ciudadNotif': return { t: val(k) || val('domicilio'), c: val(k) ? k : 'domicilio' };
+    case 'totalLetras': return { t: precio() ? enPesos(precio()) + ' MONEDA LEGAL COLOMBIANA' : '', c: 'tabla' };
+    case 'total': return { t: precio() ? pesos(precio()) : '', c: 'tabla' };
+    case 'iva': return { t: P.c - P.a > 0 ? pesos(P.c - P.a) : '', c: 'tabla' };
+    case 'ivaIncl': return { t: E.iva ? ' IVA incluido' : '', o: 1 };
+    case 'garMatU': return { t: aNum(val('garMat')) === 1 ? 'año' : 'años', c: 'garMat' };
+    case 'pagoPrevio': { const n = E.pagos.length; return { t: n > 2 ? ORD[n - 2] + ' pago' : 'anticipo', c: 'pago' + Math.max(n - 2, 0) }; }
+  }
+  return { t: val(k), c: k, d: 1 }; // d: se puede escribir directo desde el contrato
+}
+const nombreCampo = c => !c ? 'dato' : c === 'tabla' ? 'Tabla de precios' : /^pago/.test(c) ? `Pago ${+c.slice(4) + 1}` : ETQ[c] || c;
+
+// ---------- Bloques del contrato ----------
+const partir = t => { const r = []; t.split('**').forEach((s, i) => s.split(/(\{\{[^}]+\}\})/).forEach(x => { if (x) r.push(x.startsWith('{{') ? { k: x.slice(2, -2), b: i % 2 } : { t: x, b: i % 2 }); })); return r; };
+const BASE = PLANTILLA.map(b => b.t == null ? b : { ...b, r: partir(b.t) });
+const pagoTxt = i => `{{p${i}.ord}} {{p${i}.pl}} por ciento ({{p${i}.pct}}%) del precio{{ivaIncl}}, equivalente a la suma de {{p${i}.let}} MONEDA LEGAL ($ {{p${i}.val}} M/L), {{p${i}.h}}.`;
+function bloques() {
+  const out = [], hay = { natural: E.tipo === 'natural', empresa: E.tipo === 'empresa', bateria: E.bat, iva: E.iva };
+  const pon = b => {
+    if (!E.del[b.id]) out.push(E.ed[b.id] ? { ...b, r: E.ed[b.id] } : b);
+    for (const x of E.extra[b.id] || []) pon({ ...x, r: [] });
+  };
+  for (const b of BASE) {
+    if (b.if && !hay[b.if]) continue;
+    if (b.k === 'pagos') E.pagos.forEach((_, i) => pon({ id: 'pago' + i, k: 'vin', m: '•', r: partir(pagoTxt(i)) }));
+    else pon(b);
+  }
+  return out;
+}
+const htmlRuns = r => r.map(x => {
+  let h;
+  if (x.k) { const d = dato(x.k); if (!d || (d.o && !d.t)) return ''; const s = d.t || `[${nombreCampo(d.c)}]`; h = `<span class="k${d.t ? '' : ' falta'}" data-k="${esc(x.k)}" data-s="${esc(s)}">${esc(s)}</span>`; }
+  else h = esc(x.t);
+  return x.b ? `<b>${h}</b>` : h;
+}).join('') || '';
+function tabla() {
+  const t = totales(), f = v => '$ ' + pesos(v);
+  return { cab: E.iva ? ['Descripción', 'Valor antes de IVA', 'Valor IVA incluido'] : ['Descripción', 'Valor'], filas: E.filas.map(x => E.iva ? [x.d, f(x.a), f(x.c)] : [x.d, f(x.a)]), tot: E.iva ? ['Total general', f(t.a), f(t.c)] : ['Total general', f(t.a)] };
+}
+function firmas(vacio) {
+  const o = (k, e) => val(k) || (vacio ?? `[${e || ETQ[k]}]`), cc = `C.C. No. ${o('cc')} de ${o('ccDe')}`, N = o('cliente').toUpperCase();
+  return [E.tipo === 'empresa' ? [N, o('repLegal').toUpperCase(), cc, 'REPRESENTANTE LEGAL'] : [N, N, cc], ['SALVA ENERGY S.A.S.', val('salvaRep').toUpperCase(), 'C.C. No. ' + o('salvaCC'), 'REPRESENTANTE LEGAL']];
+}
+let activo = null; // párrafo que se está escribiendo: no se redibuja
+function pintar() {
+  const H = $('hoja'), viejos = new Map([...H.children].map(e => [e.dataset.id, e])), orden = [];
+  for (const b of bloques()) {
+    let e = viejos.get(b.id); viejos.delete(b.id);
+    if (!e) { e = document.createElement('div'); e.dataset.id = b.id; }
+    orden.push(e);
+    if (b.k === 'tabla') { const t = tabla(); e.innerHTML = `<table data-c="tabla" title="Se edita en el formulario"><tr>${t.cab.map(x => `<th>${x}</th>`).join('')}</tr>${t.filas.map(f => `<tr>${f.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}<tr>${t.tot.map(x => `<th>${x}</th>`).join('')}</tr></table>`; continue; }
+    if (b.k === 'firmas') { e.className = 'fir'; e.innerHTML = firmas().map(f => `<div><b>${esc(f[0])}</b><hr><b>${esc(f[1])}</b>\n${esc(f.slice(2).join('\n'))}</div>`).join(''); continue; }
+    if (!e.firstChild) {
+      e.className = 'b ' + b.k;
+      e.innerHTML = `${b.m ? `<span class="m">${esc(b.m)}</span>` : ''}<div class="ed" contenteditable="true" spellcheck="false" role="textbox" aria-label="Párrafo del contrato"></div><span class="ac"><button data-a="mas">+ Párrafo debajo</button><button class="x" data-a="quitar">Quitar</button></span>`;
+    }
+    const ed = e.querySelector('.ed'), h = htmlRuns(b.r);
+    if (ed !== activo && ed._h !== h) { ed.innerHTML = h; ed._h = h; }
+  }
+  viejos.forEach(e => e.remove());
+  orden.forEach((e, i) => { if (H.children[i] !== e) H.insertBefore(e, H.children[i] || null); });
+  avisos(); guardar();
+}
+
+// ---------- Edición sobre el contrato ----------
+const foto = () => JSON.stringify([E.ed, E.del, E.extra]);
+const marca = f => { if (undo.at(-1) !== f) undo.push(f); if (undo.length > 60) undo.shift(); $('bUndo').disabled = false; };
+function leer(ed) {
+  const r = [], sub = [];
+  const add = x => { const u = r.at(-1); if (u && !u.k && !x.k && !!u.b === !!x.b) u.t += x.t; else r.push(x); };
+  const neg = n => +getComputedStyle(n).fontWeight >= 600 ? 1 : 0;
+  (function ir(n) {
+    for (const c of n.childNodes) {
+      if (c.nodeType === 3) { if (c.data) add({ t: c.data, b: neg(n) }); }
+      else if (c.nodeName === 'BR') add({ t: '\n', b: 0 });
+      else if (c.dataset?.k) {
+        const t = c.textContent, d = dato(c.dataset.k); if (!t) continue;
+        if (t === c.dataset.s) add({ k: c.dataset.k, b: neg(c) });
+        else if (d?.d) { sub.push([d.c, t.replace(/\s+/g, ' ')]); c.dataset.s = t; c.classList.remove('falta'); add({ k: c.dataset.k, b: neg(c) }); }
+        else { c.removeAttribute('data-k'); c.className = ''; add({ t, b: neg(c) }); }
+      } else ir(c);
+    }
+  })(ed);
+  const u = r.at(-1); if (u && u.t) { u.t = u.t.replace(/\n+$/, ''); if (!u.t) r.pop(); }
+  return { r, sub };
+}
+const H = $('hoja');
+let antes = '';
+H.addEventListener('focusin', e => { const ed = e.target.closest('.ed'); if (ed) { activo = ed; antes = foto(); } });
+H.addEventListener('focusout', e => { if (e.target === activo) { activo._h = null; activo = null; setTimeout(() => { if (!activo || true) pintar(); }, 0); } });
+H.addEventListener('input', e => {
+  const ed = e.target.closest('.ed'); if (!ed) return;
+  const id = ed.closest('.b').dataset.id, { r, sub } = leer(ed), b = bloques().find(x => x.id === id);
+  if (JSON.stringify(r.map(x => [x.k || x.t, !!x.b])) !== JSON.stringify((b?.r || []).map(x => [x.k || x.t, !!x.b]))) { marca(antes); E.ed[id] = r; }
+  for (const [c, t] of sub) poner(c, t);
+  pintar();
+});
+H.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.ed')) { e.preventDefault(); document.execCommand('insertLineBreak'); } });
+H.addEventListener('paste', e => { if (!e.target.closest('.ed')) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, ' ')); });
+H.addEventListener('drop', e => e.preventDefault());
+H.addEventListener('mousedown', e => { if (e.target.closest('.ac')) e.preventDefault(); });
+H.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]');
+  if (a) {
+    const el = a.closest('.b'), id = el.dataset.id; activo = null; marca(foto());
+    if (a.dataset.a === 'quitar') { E.del[id] = 1; pintar(); $('m3').className = 'msg'; $('m3').textContent = 'Párrafo quitado. Usa "Deshacer cambio de texto" para recuperarlo.'; }
+    else { const n = 'x' + Date.now().toString(36); (E.extra[id] ||= []).unshift({ id: n, k: el.classList.contains('datos') ? 'datos' : 'par' }); pintar(); H.querySelector(`[data-id="${n}"] .ed`).focus(); }
+    return;
+  }
+  const f = e.target.closest('.falta');
+  if (f) { const g = getSelection(), r = document.createRange(); r.selectNodeContents(f); g.removeAllRanges(); g.addRange(r); }
+  if (e.target.closest('table')) ir('tabla');
+});
+$('bUndo').onclick = () => { const f = undo.pop(); if (f) { [E.ed, E.del, E.extra] = JSON.parse(f); activo = null; H.querySelectorAll('.ed').forEach(x => { x._h = null; }); pintar(); } $('bUndo').disabled = !undo.length; $('m3').textContent = ''; };
+
+// ---------- Formulario ----------
+const campo = ([k, l, , w]) => `<label class="f${w ? ' w2' : ''}" data-f="${k}">${esc(l)}<input class="t" id="c-${k}" data-k="${k}" autocomplete="off"></label>`;
+$('campos').innerHTML = GRUPOS.map(([g, cs], i) => `<fieldset><legend>${g}</legend>${i ? '' : '<div class="ops"><label><input type="radio" name="tipo" value="natural"> Persona natural</label><label><input type="radio" name="tipo" value="empresa"> Empresa</label></div>'}<div class="grid">${cs.map(campo).join('')}</div></fieldset>${i === 2 ? '<fieldset><legend>Baterías</legend><div class="ops"><label><input type="checkbox" id="bat"> El contrato incluye baterías</label></div><div class="grid" id="batD">' + campo(['bateria', 'Cantidad, marca y capacidad', '', 1]) + '</div></fieldset><fieldset id="fs-tabla"><legend>Precio</legend><div class="ops"><label><input type="checkbox" id="iva"> Con IVA</label></div><div id="filas"></div><button class="btn sec" id="masF" type="button">Agregar ítem</button><div id="tots"></div></fieldset><fieldset><legend>Forma de pago</legend><div id="pagos"></div><button class="btn sec" id="masP" type="button">Agregar pago</button><p class="msg" id="mp"></p></fieldset>' : ''}`).join('')
+  + `<fieldset><legend>Salva Energy</legend><p class="hint">Se guardan en este navegador para los próximos contratos.</p><div class="grid">${SALVA.map(campo).join('')}</div></fieldset>`;
+function poner(k, t) { if (k in S) { S[k] = t; try { localStorage.setItem('contratos-salva', JSON.stringify(S)); } catch (e) {} } else E.v[k] = t; const i = $('c-' + k); if (i && i !== document.activeElement) i.value = t; }
+function listas() {
+  $('filas').innerHTML = `<div class="fila v cab"><span>Descripción</span><span>${E.iva ? 'Antes de IVA' : 'Valor'}</span><span>${E.iva ? 'Con IVA' : ''}</span><span></span></div>` + E.filas.map((f, i) => `<div class="fila v"><input class="t" id="fd${i}" data-i="${i}" data-q="d" aria-label="Descripción" value="${esc(f.d)}"><input class="t n" id="fa${i}" data-i="${i}" data-q="a" inputmode="numeric" aria-label="Valor antes de IVA" value="${pesos(f.a)}"><input class="t n" id="fc${i}" data-i="${i}" data-q="c" inputmode="numeric" aria-label="Valor con IVA" value="${pesos(f.c)}" ${E.iva ? '' : 'disabled'}><button class="quita" type="button" data-i="${i}" aria-label="Quitar ítem">×</button></div>`).join('');
+  $('pagos').innerHTML = E.pagos.map((p, i) => `<div class="fila p"><input class="t n" id="c-pago${i}" data-i="${i}" data-q="pct" inputmode="decimal" aria-label="Porcentaje" value="${esc(p.pct)}"><input class="t" id="ph${i}" data-i="${i}" data-q="h" aria-label="Cuándo se paga" value="${esc(p.h)}"><button class="quita" type="button" data-i="${i}" aria-label="Quitar pago">×</button></div>`).join('');
+}
+function resumen() {
+  const t = totales(), r = (a, b) => `<div class="tot"><span>${a}</span><span>$ ${pesos(b)}</span></div>`;
+  $('tots').innerHTML = E.iva ? r('Total antes de IVA', t.a) + r('IVA', t.c - t.a) + r('Total con IVA', t.c) : r('Total', t.a);
+  $('mp').className = 'msg' + (sumaPct() === 100 ? ' ok' : ' err'); $('mp').textContent = sumaPct() === 100 ? 'Suman 100%: ' + montos().map(x => '$ ' + pesos(x)).join(' · ') : `Los porcentajes suman ${String(sumaPct()).replace('.', ',')}%, deben sumar 100%.`;
+}
+function form() {
+  document.querySelectorAll('#campos [data-k]').forEach(i => { i.value = i.dataset.k in S ? S[i.dataset.k] : E.v[i.dataset.k] || ''; });
+  opciones(); listas(); resumen();
+}
+function opciones() {
+  document.querySelectorAll('[name=tipo]').forEach(r => { r.checked = r.value === E.tipo; });
+  $('bat').checked = E.bat; $('batD').hidden = !E.bat; $('iva').checked = E.iva;
+  document.querySelector('[data-f=nit]').hidden = document.querySelector('[data-f=repLegal]').hidden = E.tipo !== 'empresa';
+  document.querySelector('[data-f=cc]').firstChild.data = E.tipo === 'empresa' ? 'Cédula del representante' : 'Cédula';
+}
+$('campos').addEventListener('input', e => {
+  const i = e.target, d = i.dataset;
+  if (d.k) poner(d.k, i.value);
+  else if (d.q === 'pct' || d.q === 'h') E.pagos[d.i][d.q] = i.value.trim();
+  else if (d.q) { E.filas[d.i][d.q] = d.q === 'd' ? i.value : aNum(i.value) || 0; if (d.q !== 'd') E.total = null; }
+  else return;
+  resumen(); pintar();
+});
+$('campos').addEventListener('change', e => {
+  const i = e.target;
+  if (i.name === 'tipo') E.tipo = i.value; else if (i.id === 'bat') E.bat = i.checked; else if (i.id === 'iva') { E.iva = i.checked; listas(); }
+  else { if (i.dataset.q === 'a' || i.dataset.q === 'c') i.value = pesos(aNum(i.value)); return; }
+  opciones(); resumen(); pintar();
+});
+// al quitar o agregar pagos, los textos editados a mano de esos párrafos se sueltan para no quedar cruzados
+const soltarPagos = () => { for (const k of Object.keys(E.ed)) if (/^pago\d/.test(k)) delete E.ed[k]; for (const k of Object.keys(E.del)) if (/^pago\d/.test(k)) delete E.del[k]; };
+$('campos').addEventListener('click', e => {
+  const q = e.target.closest('.quita');
+  if (q) { if (q.closest('#pagos')) { if (E.pagos.length < 2) return; E.pagos.splice(q.dataset.i, 1); soltarPagos(); } else { E.filas.splice(q.dataset.i, 1); E.total = null; } }
+  else if (e.target.id === 'masF') { E.filas.push({ d: '', a: 0, c: 0 }); E.total = null; }
+  else if (e.target.id === 'masP') { if (E.pagos.length > 7) return; E.pagos.push({ pct: '0', h: '' }); soltarPagos(); }
+  else return;
+  listas(); resumen(); pintar();
+});
+function ir(c) { const i = c === 'tabla' ? $('fa0') || $('masF') : $('c-' + c); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
+
+// ---------- Avisos ----------
+function faltantes() {
+  const f = new Set();
+  for (const b of bloques()) for (const x of b.r || []) if (x.k) { const d = dato(x.k); if (d && !d.t && !d.o) f.add(d.c); }
+  return [...f];
+}
+function avisos() {
+  const A = [], o = E.of, t = totales();
+  if (o) {
+    if (o.leidoMal.length) A.push('No encontré en la oferta: ' + o.leidoMal.join(', ') + '. Complétalo a mano.');
+    if (o.garMat && o.garMat !== val('garMat')) A.push(`Garantía de materiales e instalación: la oferta dice ${o.garMat} ${o.garMat === '1' ? 'año' : 'años'} y el contrato ${val('garMat') || '—'}. <button data-ir="garMat">Revisar</button>`);
+    if (o.upme && !E.del[(BASE.find(b => /ante la UPME:/.test(b.t || '')) || {}).id]) A.push(`La oferta cobra el trámite UPME aparte ($ ${pesos(o.upme)}), pero el contrato lo incluye en el alcance sin sumarlo al precio. Si no va, quita ese párrafo del punto 7.`);
+    if (o.total && (Math.abs(o.total.a - t.a) > 5 || Math.abs(o.total.c - t.c) > 5)) A.push(`El total ya no coincide con el de la oferta ($ ${pesos(o.total.c)}).`);
+  }
+  if (sumaPct() !== 100) A.push('Los pagos no suman 100%.');
+  $('avisos').innerHTML = A.map(x => `<li>${x}</li>`).join(''); $('avisos').hidden = !A.length;
+}
+$('avisos').addEventListener('click', e => { if (e.target.dataset.ir) ir(e.target.dataset.ir); });
+
+// ---------- Carga de la oferta ----------
+async function cargar(f) {
+  const m = $('m1'); m.className = 'msg'; m.textContent = 'Leyendo ' + f.name + '…';
+  try {
+    if (!/\.(pdf|docx)$/i.test(f.name)) throw new Error('debe ser PDF o Word .docx');
+    const o = await leerOferta(f);
+    if (!o.filas?.length && !o.numCot && !o.kwp) throw new Error('no parece una oferta de Salva Energy');
+    E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m3').textContent = '';
+    for (const k of Object.keys(E.v)) if (o[k]) E.v[k] = o[k];
+    if (o.lugar) E.v.dirInst = o.lugar;
+    if (/\b(S\.?\s?A\.?\s?S|S\.?\s?A|LTDA|E\.?S\.?P|S\.? ?en ?C|FUNDACI[OÓ]N|CONJUNTO|EDIFICIO|HOTEL|COLEGIO)\b\.?/i.test(o.cliente || '')) E.tipo = 'empresa';
+    if (o.filas) { E.filas = o.filas; E.total = o.total; E.iva = o.conIVA; }
+    E.bat = o.conBat; 
+    if (o.pagos.length) E.pagos = o.pagos.map((p, i) => ({ pct: p.pct, h: o.pagos.length === 4 ? HITOS[i] : i ? p.h.charAt(0).toLowerCase() + p.h.slice(1) : HITOS[0] }));
+    const req = { cliente: 'el cliente', numCot: 'el número de cotización', fechaCot: 'la fecha', kwp: 'la potencia', nPaneles: 'los paneles', inversores: 'los inversores', gen: 'la generación', dDis: 'el plazo de diseño', dPro: 'el plazo de procura', dIns: 'el plazo de instalación', dPru: 'el plazo de pruebas' };
+    const mal = Object.keys(req).filter(k => !o[k]).map(k => req[k]); if (!o.filas?.length) mal.push('la tabla de precios'); if (!o.pagos.length) mal.push('la forma de pago');
+    E.of = { leidoMal: mal, garMat: o.garMatOferta, upme: o.upme, total: o.total }; E.archivo = f.name;
+    $('dropT').textContent = f.name; form(); pintar();
+    m.className = 'msg ok'; m.textContent = `Oferta leída. Faltan ${faltantes().length} datos que no vienen en ella: ` + faltantes().map(nombreCampo).join(', ').toLowerCase() + '.';
+  } catch (err) { m.className = 'msg err'; m.textContent = 'No pude leer ese archivo: ' + (err.message || err) + '.'; }
+}
+$('fx').addEventListener('change', e => { if (e.target.files[0]) cargar(e.target.files[0]); e.target.value = ''; });
+const dr = $('drop');
+dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('over'); });
+dr.addEventListener('dragleave', () => dr.classList.remove('over'));
+dr.addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('over'); if (e.dataTransfer.files[0]) cargar(e.dataTransfer.files[0]); });
+
+// ---------- Descargas ----------
+let descargas = null;
+if (window.claude?.use) claude.use('downloads').then(d => { descargas = d; }).catch(() => {});
+async function bajar(nombre, blob) {
+  if (descargas) return descargas.save({ filename: nombre, data: blob });
+  if (window.claude?.use && window.self !== window.top) throw new Error('esta vista no permite descargar; abre la página en un navegador de computador');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const LINEA = '____________';
+const salida = () => bloques().map(b => ({ ...b, runs: (b.r || []).map(x => { if (!x.k) return x; const d = dato(x.k); return { t: d.t || (d.o ? '' : LINEA), b: x.b, h: !d.o }; }).filter(x => x.t) }));
+async function descargar(btn, ext, fn) {
+  const m = $('m3'); btn.disabled = true; m.className = 'msg'; m.textContent = 'Armando el contrato…';
+  try {
+    const nom = ('Contrato ' + (val('cliente') || 'sin nombre')).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + ext;
+    await bajar(nom, await fn(salida(), tabla(), firmas(LINEA), $('resaltar').checked));
+    const f = faltantes(); m.className = 'msg ' + (f.length ? 'err' : 'ok');
+    m.innerHTML = f.length ? 'Descargado, pero con líneas en blanco por llenar: <span id="faltan">' + f.map(c => `<button data-ir="${c}">${esc(nombreCampo(c))}</button>`).join(', ') + '</span>.' : 'Contrato descargado.';
+  } catch (e) { const no = /declin|cancel|denied/i.test((e.code || '') + e.message); m.className = 'msg err'; m.textContent = no ? 'Descarga cancelada.' : 'No se pudo descargar: ' + (e.message || e) + '.'; }
+  btn.disabled = false;
+}
+$('m3').addEventListener('click', e => { if (e.target.dataset.ir) ir(e.target.dataset.ir); });
+$('bWord').onclick = e => descargar(e.currentTarget, '.docx', hacerWord);
+$('bPdf').onclick = e => descargar(e.currentTarget, '.pdf', hacerPDF);
+
+// ---------- El borrador sobrevive a una recarga de esta pestaña ----------
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => E);
+function guardar() { try { sessionStorage.setItem('contrato-borrador', JSON.stringify(E)); } catch (e) {} }
+function arrancar(d) {
+  if (!d?.v) { try { d = JSON.parse(sessionStorage.getItem('contrato-borrador') || 'null'); } catch (e) { d = null; } }
+  if (d?.v) { E = Object.assign(nuevo(), d); if (E.archivo) $('dropT').textContent = E.archivo; }
+  form(); pintar();
+}
+hot?.ready ? hot.ready(arrancar) : arrancar(hot?.data);
+}

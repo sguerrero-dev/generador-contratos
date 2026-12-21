@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de contratos</title>
+<meta name="claude:search" content="Generador de contratos de sistemas solares fotovoltaicos de Salva Energy. Se sube la oferta en PDF o Word, se completan los datos del cliente y la página arma el contrato con valores en letras, tabla de precios y forma de pago. El contrato se edita en pantalla y se descarga en Word o PDF. Encabezado verde, formulario a la izquierda y documento a la derecha.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Montserrat:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1712);--ink:light-dark(#15172c,#e8efe9);--mut:light-dark(#56616b,#9aa9a0);--g:#31674A;--g2:light-dark(#31674A,#7fbf98);--lime:#E4EAA9;--line:light-dark(#cfd8d2,#2c3d33);--card:light-dark(#f3f6f3,#152019);--err:light-dark(#a8261b,#ff9c90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,legend{font-family:Montserrat,Inter,sans-serif;line-height:1.15;margin:0}
+h2{font-size:20px}
+:focus-visible{outline:3px solid #9fc46a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--g);color:#fff;padding:20px max(3vw,16px);display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}
+header img{height:34px;display:block}header h1{font-size:clamp(24px,3vw,32px)}
+main{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;padding:24px max(3vw,16px) 60px;align-items:start}
+.drop{display:block;position:relative;border:2px dashed var(--g2);border-radius:10px;padding:22px;text-align:center;background:var(--card);cursor:pointer;margin:10px 0}
+.drop.over{background:color-mix(in srgb,var(--lime) 40%,transparent)}.drop strong{display:block;overflow-wrap:anywhere}
+.drop:focus-within{outline:3px solid #9fc46a}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.hint{color:var(--mut);font-size:14px;margin:4px 0 10px}
+.msg{font-size:15px;margin:8px 0 0}.msg.err{color:var(--err)}.msg.ok{color:var(--g2)}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:16px 0 0}
+legend{font-weight:600;font-size:15px;padding:0 6px;color:var(--g2)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}.w2{grid-column:1/-1}
+label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
+.t{font:16px Inter,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.ops{display:flex;flex-wrap:wrap;gap:4px 20px}.ops label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}.ops input{width:20px;height:20px;accent-color:#31674A;margin:0}
+.fila{display:grid;gap:6px;margin-bottom:8px;align-items:center}.fila.v{grid-template-columns:minmax(0,1fr) 104px 104px 32px}.fila.p{grid-template-columns:66px minmax(0,1fr) 32px}
+.fila .t{font-size:16px;padding:6px 8px}.fila.v .n,.fila.p .n{text-align:right}.cab{font-size:13px;color:var(--mut)}
+.quita{border:0;background:none;color:var(--err);font:600 20px/1 Inter,sans-serif;min-height:44px;cursor:pointer;padding:0}
+.btn{font:600 15px Inter,sans-serif;background:var(--g);color:#fff;border:1px solid var(--g);border-radius:8px;padding:9px 16px;min-height:44px;cursor:pointer}
+.btn.sec{background:transparent;color:var(--g2);border-color:var(--g2)}.btn[disabled]{opacity:.45;cursor:not-allowed}
+.tot{display:flex;justify-content:space-between;font-weight:600;padding-top:6px}
+#avisos{margin:12px 0 0;padding:12px 14px 12px 32px;background:light-dark(#fff4d6,#3a2e0e);border-radius:10px;font-size:14px}#avisos li+li{margin-top:6px}
+#avisos button,#faltan button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+.barra{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.barra .res{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px}.barra .res input{width:20px;height:20px;accent-color:#31674A}
+#hoja{background:#fff;color:#111;color-scheme:light;font:16px/1.4 'Times New Roman',Tinos,'Liberation Serif',serif;max-width:850px;padding:56px clamp(18px,7vw,84px);box-shadow:0 0 0 1px var(--line),0 6px 18px #0002;border-radius:4px}
+.b{position:relative;margin:0 0 11px;display:flex}.b .m{flex:none;width:24px}.b.sub .m{font:13px/1.7 'Courier New',monospace}
+.b.vin,.b.num{padding-left:24px}.b.sub{padding-left:48px}.b.den,.b.datos{padding-left:48px}.b.datos{margin-bottom:2px}.b.tit{margin:10px 0 18px;text-align:center}
+.ed{flex:1;white-space:pre-wrap;text-align:justify;outline:0;border-radius:3px;overflow-wrap:break-word;min-height:1.4em}.tit .ed{text-align:center}.datos .ed{text-align:left}
+.ed:hover{box-shadow:0 0 0 2px #cfe3b8}.ed:focus{box-shadow:0 0 0 2px #7ea94b}
+.k{background:#fff3a6;border-radius:2px}.k.falta{background:#ffd9d2;color:#8d1c10}
+.ac{position:absolute;right:-6px;top:-16px;display:none;gap:4px;z-index:2}.b:hover>.ac,.b:focus-within>.ac{display:flex}
+.ac button{font:600 12px Inter,sans-serif;background:#fff;color:#31674A;border:1px solid #9db8a8;border-radius:6px;padding:4px 8px;cursor:pointer}.ac .x{color:#a8261b;border-color:#e0b0aa}
+#hoja table{width:100%;border-collapse:collapse;margin:4px 0 18px;font-size:15px;cursor:pointer}#hoja th{background:#31674A;color:#fff;text-align:left;padding:5px 8px}#hoja td{padding:5px 8px;border-bottom:1px solid #c9d6ce}#hoja tr:nth-child(even) td{background:#e8f0eb}#hoja th+th,#hoja td+td{text-align:right;white-space:nowrap}
+.fir{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:30px}.fir div{white-space:pre-line}.fir hr{border:0;border-top:1px solid #111;margin:52px 0 4px}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.fila.v{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px}.fila.v>:first-child{grid-column:1/-1}.cab.v{display:none}#hoja table{font-size:12px}#hoja th,#hoja td{padding:4px}.b.sub,.b.den,.b.datos{padding-left:14px}.b.vin,.b.num{padding-left:0}}
+</style>
+</head>
+<body>
+<header><img src="img/logo.png" alt="Salva Energy"><h1>Generador de contratos</h1></header>
+<main>
+<section id="form" aria-label="Datos del contrato">
+  <h2>1. Sube la oferta</h2>
+  <label class="drop" id="drop"><strong id="dropT">Suelta aquí la oferta o haz clic para elegirla</strong><span class="hint">PDF o Word (.docx). El archivo no sale de tu navegador.</span><input type="file" id="fx" accept=".pdf,.docx"></label>
+  <p class="msg" id="m1" role="status"></p>
+  <ul id="avisos" hidden></ul>
+  <h2 style="margin-top:26px">2. Completa y revisa</h2>
+  <p class="hint">Lo de la oferta se llena solo. Todo se puede cambiar, aquí o directamente en el contrato.</p>
+  <div id="campos"></div>
+</section>
+<section aria-label="Contrato">
+  <h2>3. Edita y descarga el contrato</h2>
+  <p class="hint">Haz clic en cualquier texto para cambiarlo. En amarillo, lo que cambia por cliente; en rojo, lo que falta.</p>
+  <div class="barra">
+    <button class="btn" id="bWord">Descargar Word</button><button class="btn sec" id="bPdf">Descargar PDF</button><button class="btn sec" id="bUndo" disabled>Deshacer cambio de texto</button>
+    <label class="res"><input type="checkbox" id="resaltar"> Descargar con el amarillo</label>
+  </div>
+  <p class="msg" id="m3" role="status" style="margin:0 0 10px"></p>
+  <div id="hoja"></div>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.12/build/pdfmake.min.js"></script>
+<script src="fuentes.js"></script>
+<script src="plantilla.js"></script>
+<script src="lector.js"></script>
+<script src="salida.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
