@@ -29,7 +29,7 @@ const GRUPOS = [
   ['Cliente', [['cliente', 'Nombre o razón social', '', 1], ['nit', 'NIT', '', 0, 'empresa'], ['repLegal', 'Representante legal', '', 0, 'empresa'], ['cc', 'Cédula'], ['ccDe', 'Expedida en'], ['domicilio', 'Domicilio (ciudad y departamento)', '', 1], ['tel', 'Teléfono'], ['correo', 'Correo electrónico']]],
   ['Dónde se instala', [['dirInst', 'Dirección de instalación', '', 1], ['ciudadInst', 'Ciudad de instalación'], ['nSistemas', 'Cantidad de sistemas', '1'], ['dirNotif', 'Dirección para notificaciones (vacía = la de instalación)', '', 1], ['ciudadNotif', 'Ciudad para notificaciones (vacía = el domicilio)', '', 1]]],
   ['Oferta y equipos', [['numCot', 'Cotización No.'], ['fechaCot', 'Fecha de la cotización'], ['kwp', 'Potencia (kWp)'], ['gen', 'Generación promedio (kWh-mes)'], ['nPaneles', 'Paneles'], ['wPanel', 'Potencia del panel (W)'], ['marcaPanel', 'Marca de paneles', 'ZN-SHINE - GL o Trina Solar o JA Solar', 1], ['inversores', 'Inversores', '', 1], ['marcaInv', 'Marca del inversor', 'GoodWe'], ['marcaEstr', 'Marca de la estructura', 'STAK']]],
-  ['Plazos (días calendario)', [['dDis', 'Diseño'], ['dPro', 'Procura'], ['dIns', 'Instalación'], ['dPru', 'Pruebas y puesta en servicio']]],
+  ['Plazos (días calendario)', [['dDis', 'Diseño', '15'], ['dPro', 'Procura', '15'], ['dIns', 'Instalación', '15'], ['dPru', 'Pruebas y puesta en servicio', '8']]],
   ['Garantías (años)', [['garPan', 'Paneles, fabricación', '12'], ['garGen', 'Paneles, producción', '30'], ['garInv', 'Inversores', '10'], ['garMat', 'Materiales e instalación', '2'], ['garEst', 'Estructura', '10']]],
 ];
 const SALVA = [['salvaRep', 'Representante legal', 'Marjorie Katherine Jiménez Guerra', 1], ['salvaCC', 'Cédula (número y ciudad)', '', 1], ['salvaDir', 'Dirección', 'Calle 96 # 46-99 Oficina 103', 1], ['salvaTel', 'Teléfono'], ['salvaCorreo', 'Correo', 'mkjimenez@salva-energy.com']];
@@ -241,6 +241,7 @@ $('campos').addEventListener('click', e => {
 function ir(c) { const i = c === 'tabla' ? $('fa0') || $('masF') : $('c-' + c); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }
 
 // ---------- Avisos ----------
+const DIAS = { dDis: '15', dPro: '15', dIns: '15', dPru: '8' }; // tiempos de entrega estándar
 function faltantes() {
   const f = new Set();
   for (const b of bloques()) for (const x of b.r || []) if (x.k) { const d = dato(x.k); if (d && !d.t && !d.o) f.add(d.c); }
@@ -250,6 +251,8 @@ function avisos() {
   const A = [], o = E.of, t = totales();
   if (o) {
     if (o.leidoMal.length) A.push('No encontré en la oferta: ' + o.leidoMal.join(', ') + '. Complétalo a mano.');
+    const otros = Object.keys(DIAS).filter(k => o.dias?.[k] && o.dias[k] !== DIAS[k] && val(k) === o.dias[k]);
+    if (otros.length) A.push('Plazos distintos a los estándar (15, 15, 15 y 8 días), tomados de la oferta: ' + otros.map(k => `${ETQ[k].toLowerCase()} ${o.dias[k]}`).join(', ') + `. <button data-ir="${otros[0]}">Revisar</button>`);
     if (o.garMat && o.garMat !== val('garMat')) A.push(`Garantía de materiales e instalación: la oferta dice ${o.garMat} ${o.garMat === '1' ? 'año' : 'años'} y el contrato ${val('garMat') || '—'}. <button data-ir="garMat">Revisar</button>`);
     if (o.upme && !E.del[(BASE.find(b => /ante la UPME:/.test(b.t || '')) || {}).id]) A.push(`La oferta cobra el trámite UPME aparte ($ ${pesos(o.upme)}), pero el contrato lo incluye en el alcance sin sumarlo al precio. Si no va, quita ese párrafo del punto 7.`);
     if (o.total && (Math.abs(o.total.a - t.a) > 5 || Math.abs(o.total.c - t.c) > 5)) A.push(`El total ya no coincide con el de la oferta ($ ${pesos(o.total.c)}).`);
@@ -273,9 +276,9 @@ async function cargar(f) {
     if (o.filas) { E.filas = o.filas; E.total = o.total; E.iva = o.conIVA; }
     E.bat = o.conBat; 
     if (o.pagos.length) E.pagos = o.pagos.map((p, i) => ({ pct: p.pct, h: o.pagos.length === 4 ? HITOS[i] : i ? p.h.charAt(0).toLowerCase() + p.h.slice(1) : HITOS[0] }));
-    const req = { cliente: 'el cliente', numCot: 'el número de cotización', fechaCot: 'la fecha', kwp: 'la potencia', nPaneles: 'los paneles', inversores: 'los inversores', gen: 'la generación', dDis: 'el plazo de diseño', dPro: 'el plazo de procura', dIns: 'el plazo de instalación', dPru: 'el plazo de pruebas' };
+    const req = { cliente: 'el cliente', numCot: 'el número de cotización', fechaCot: 'la fecha', kwp: 'la potencia', nPaneles: 'los paneles', inversores: 'los inversores', gen: 'la generación' };
     const mal = Object.keys(req).filter(k => !o[k]).map(k => req[k]); if (!o.filas?.length) mal.push('la tabla de precios'); if (!o.pagos.length) mal.push('la forma de pago');
-    E.of = { leidoMal: mal, garMat: o.garMatOferta, upme: o.upme, total: o.total }; E.archivo = f.name;
+    E.of = { leidoMal: mal, garMat: o.garMatOferta, upme: o.upme, total: o.total, dias: Object.fromEntries(Object.keys(DIAS).map(k => [k, o[k]])) }; E.archivo = f.name;
     $('dropT').textContent = f.name; form(); pintar();
     m.className = 'msg ok'; m.textContent = `Oferta leída. Faltan ${faltantes().length} datos que no vienen en ella: ` + faltantes().map(nombreCampo).join(', ').toLowerCase() + '.';
   } catch (err) { m.className = 'msg err'; m.textContent = 'No pude leer ese archivo: ' + (err.message || err) + '.'; }

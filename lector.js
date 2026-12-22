@@ -98,7 +98,7 @@ function interpretar(L, tabla) {
   if (inv.length) o.inversores = inv.length > 1 ? inv.slice(0, -1).join(', ') + ' y ' + inv.at(-1) : inv[0];
   if (m = P.match(/promedio\s+de\s+([\d.,]+)\s*kWh/i)) o.gen = Math.round(aNum(m[1])).toLocaleString('es-CO').replace(/^(\d)(\d{3})$/, '$1.$2');
   const dia = r => (P.match(r) || [])[1];
-  o.dDis = dia(/Diseño\s+(\d+)\s+d[ií]as/i); o.dPro = dia(/Procura\s+(\d+)\s+d[ií]as/i); o.dIns = dia(/Instalaci[oó]n\s+(\d+)\s+d[ií]as/i); o.dPru = dia(/puesta en servicio\s+(\d+)\s+d[ií]as/i);
+  o.dDis = dia(/Diseño\s*:?\s*(\d+)\s+d[ií]as/i); o.dPro = dia(/Procura(?: de equipos)?\s*:?\s*(\d+)\s+d[ií]as/i); o.dIns = dia(/Instalaci[oó]n\s*:?\s*(\d+)\s+d[ií]as/i); o.dPru = dia(/puesta en servicio\s*:?\s*(\d+)\s+d[ií]as/i);
   if (m = P.match(/Paneles solares\s*:?\s*(\d+)\s+años.{0,45}?(\d+)\s+años/i)) { o.garPan = m[1]; o.garGen = m[2]; }
   if (m = P.match(/Inversor(?:es)?\s*:?\s*(\d+)\s+años/i)) o.garInv = m[1];
   if (m = P.match(/Materiales e Instalaci[oó]n\s*:?\s*(\d+)\s+años?/i)) o.garMatOferta = m[1];
