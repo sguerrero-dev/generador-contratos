@@ -72,11 +72,12 @@ const ETIQ = /apellido|nombre|surname|given|name|n[uú]mero|\bnuip\b|c[eé]dula|
 function deTexto(texto) {
   const L = texto.split('\n').map(l => l.replace(/[|_~*«»"“”]/g, ' ').replace(/\s+/g, ' ').trim()).filter(l => l.length > 1), T = L.join('\n'), S = L.map(l => sinAcento(l).toLowerCase()), o = { otros: [] };
   const nombreEn = l => { // la parte de la línea que parece nombre: palabras en mayúsculas
-    if (!l) return ''; const w = l.split(' ').map(x => x.replace(/[^A-ZÁÉÍÓÚÜÑÇa-záéíóúüñç'-]/g, '')).filter(x => x.length > 1 && x === x.toUpperCase()).join(' ');
+    if (!l || (l.match(/\d/g) || []).length > 2) return ''; const w = l.split(' ').map(x => x.replace(/[^A-ZÁÉÍÓÚÜÑÇa-záéíóúüñç'-]/g, '')).filter(x => x.length > 1 && x === x.toUpperCase()).join(' ');
     return w.length >= 3 && !ETIQ.test(w) ? w : ''; };
   const iA = S.findIndex(l => /apellido|surname|last name|family name|\bnom\b.*famille|cognome|nachname|sobrenome/.test(l)), iN = S.findIndex((l, i) => i !== iA && /\bnombres?\b|given name|first name|prenom|\bnome\b|vorname/.test(l) && !/apellido|nombre de/.test(l));
   // la cédula amarilla pone el dato encima de la etiqueta; casi todas las demás, debajo
-  const arriba = iA > 0 && !!nombreEn(L[iA - 1]) && (iN < 0 || iN - iA <= 2) && !(iN > 0 && iN - iA > 1 && nombreEn(L[iN + 1]));
+  const amarilla = /rep[uú]blica de colombia|c[eé]dula de ciudadan/i.test(T) && !/\bnuip\b|ecuador/i.test(T);
+  const arriba = iA > 0 && !!nombreEn(L[iA - 1]) && (amarilla || !(iN > 0 && nombreEn(L[iN + 1])));
   const dato = i => { if (i < 0) return ''; const misma = nombreEn(L[i].replace(/^.*?(apellidos?|nombres?|surname|given names?|last name|first name)\s*(\/[^:]*)?\s*:?/i, '')); return misma || nombreEn(L[i + (arriba ? -1 : 1)]) || nombreEn(L[i + (arriba ? 1 : -1)]) || ''; };
   let ape = dato(iA), nom = dato(iN);
   if (iA >= 0 && /apellidos? y nombres?|surnames? and given/.test(S[iA])) { ape = nombreEn(L[iA + 1]); nom = nombreEn(L[iA + 2]); }
