@@ -4,6 +4,7 @@ Página web que lee la oferta (PDF o Word) y arma el contrato de suministro e in
 
 1. Sube la oferta: se leen cliente, cotización, equipos, generación, plazos, tabla de precios, IVA y forma de pago.
 2. Completa lo que no viene en la oferta (cédula o NIT, domicilio, dirección, contacto).
+   Si es empresa, el certificado de Cámara de Comercio llena NIT, representante, domicilio y contacto.
 3. Edita el contrato en pantalla y descárgalo en Word o PDF.
 
 La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el contrato se guarda en el SharePoint de Salva con la cuenta de Microsoft de quien lo genera.
@@ -24,6 +25,7 @@ La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el
 | `index.html` | La página |
 | `app.js` | Formulario, valores en letras, pagos y edición del contrato |
 | `lector.js` | Lectura de la oferta |
+| `certificado.js` | Lectura del certificado de Cámara de Comercio (PDF) |
 | `plantilla.js` | Texto del contrato: `**negrita**`, `{{campo}}` |
 | `salida.js` | Word y PDF |
 | `consecutivo.js` | Número automático y registro en SharePoint |

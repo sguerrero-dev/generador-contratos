@@ -43,6 +43,7 @@ label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
 #busca{width:min(720px,calc(100vw - 24px));height:min(680px,calc(100dvh - 32px));border:0;border-radius:12px;padding:18px 20px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px #0006}#busca[open]{display:flex;flex-direction:column}#busca::backdrop{background:#0009}
 .busH{display:flex;justify-content:space-between;align-items:center}.busH .quita{width:44px;color:var(--ink)}#busca .ops{margin-top:8px}#busM button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 #busR{list-style:none;margin:10px 0 0;padding:0;overflow:auto;flex:1}#busR li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 4px;border-top:1px solid var(--line);align-items:center}#busR b,#busR p{grid-column:1}#busR b{overflow-wrap:anywhere}#busR p{margin:0;font-size:14px;color:var(--mut);overflow-wrap:anywhere}#busR a{grid-row:1/3;grid-column:2;color:var(--g2);font-weight:600;padding:10px 4px}
+.drop.dc{padding:14px}#mc p,#mc ul{margin:6px 0}#mc ul{padding-left:18px}#mc button{font:inherit;color:inherit;background:none;border:0;padding:4px 0;text-decoration:underline;cursor:pointer;text-align:left}
 .barra{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .barra .res{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px}.barra .res input{width:20px;height:20px;accent-color:#31674A}
 #hoja{background:#fff;color:#111;color-scheme:light;font:16px/1.4 'Times New Roman',Tinos,'Liberation Serif',serif;max-width:850px;padding:56px clamp(18px,7vw,84px);box-shadow:0 0 0 1px var(--line),0 6px 18px #0002;border-radius:4px}
@@ -71,8 +72,10 @@ label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
 <main>
 <section id="form" aria-label="Datos del contrato">
   <h2>1. Sube la oferta</h2>
-  <label class="drop" id="drop"><strong id="dropT">Suelta aquí la oferta o haz clic para elegirla</strong><span class="hint">PDF o Word (.docx). El archivo no sale de tu navegador.</span><input type="file" id="fx" accept=".pdf,.docx"></label>
+  <label class="drop" id="drop"><strong id="dropT">Suelta aquí la oferta o haz clic para elegirla</strong><span class="hint">PDF o Word (.docx). La oferta no sale de tu navegador.</span><input type="file" id="fx" accept=".pdf,.docx"></label>
   <p class="msg" id="m1" role="status"></p>
+  <label class="drop dc" id="dropC"><strong id="dropCT">Certificado de Cámara de Comercio</strong><span class="hint">Si el cliente es empresa. Llena NIT, representante, domicilio y contacto.</span><input type="file" id="fc" accept=".pdf"></label>
+  <div class="msg" id="mc" role="status"></div>
   <ul id="avisos" hidden></ul>
   <div id="num"><label class="f">Contrato No.<input class="t" id="c-numCon" data-k="numCon" autocomplete="off"></label><button class="btn sec" id="nuevoC" type="button">Contrato nuevo</button></div>
   <p class="msg" id="mn" role="status"></p>
@@ -98,9 +101,10 @@ label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
 <script src="fuentes.js"></script>
 <script src="plantilla.js?v=20261223a"></script>
 <script src="lector.js?v=20261223a"></script>
+<script src="certificado.js?v=20261223g"></script>
 <script src="salida.js?v=20261223a"></script>
 <script src="vendor/msal-browser.min.js"></script>
-<script src="consecutivo.js?v=20261223f"></script>
-<script src="app.js?v=20261223f"></script>
+<script src="consecutivo.js?v=20261223g"></script>
+<script src="app.js?v=20261223g"></script>
 </body>
 </html>

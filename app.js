@@ -40,7 +40,7 @@ const HITOS = ['a la firma del presente Contrato con la debida presentación de 
 const nuevo = () => {
   const v = {}; for (const [, cs] of GRUPOS) for (const c of cs) v[c[0]] = c[2] || '';
   v.bateria = ''; v.numCon = '';
-  return { v, reg: { auto: true, usado: false, id: null, deOferta: false }, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, of: null, archivo: '' };
+  return { v, reg: { auto: true, usado: false, id: null, deOferta: false }, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, cert: null, of: null, archivo: '' };
 };
 let E = nuevo(), S = {}, undo = [];
 for (const c of SALVA) S[c[0]] = c[2] || '';
@@ -267,7 +267,9 @@ async function cargar(f) {
   const m = $('m1'); m.className = 'msg'; m.textContent = 'Leyendo ' + f.name + '…';
   try {
     if (!/\.(pdf|docx)$/i.test(f.name)) throw new Error('debe ser PDF o Word .docx');
-    const o = await leerOferta(f);
+    const ce = await leerCertificado(f).catch(() => null);
+    if (ce) { m.textContent = ''; return ponerCert(ce, f.name); }
+    const o = await leerOferta(f), previo = E.of ? null : E.cert; // un certificado subido antes que la oferta se conserva
     if (!o.filas?.length && !o.numCot && !o.kwp) throw new Error('no parece una oferta de Salva Energy');
     E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m3').textContent = '';
     for (const k of Object.keys(E.v)) if (o[k]) E.v[k] = o[k];
@@ -280,10 +282,53 @@ async function cargar(f) {
     const mal = Object.keys(req).filter(k => !o[k]).map(k => req[k]); if (!o.filas?.length) mal.push('la tabla de precios'); if (!o.pagos.length) mal.push('la forma de pago');
     E.of = { leidoMal: mal, garMat: o.garMatOferta, upme: o.upme, total: o.total, dias: Object.fromEntries(Object.keys(DIAS).map(k => [k, o[k]])) }; E.archivo = f.name;
     if (SE.es(E.v.numCot)) { E.v.numCon = E.v.numCot.toUpperCase(); E.reg = { auto: false, usado: false, id: null, deOferta: true }; }
-    $('dropT').textContent = f.name; form(); pintar(); numerar();
+    $('dropT').textContent = f.name; $('dropCT').textContent = 'Certificado de Cámara de Comercio'; $('mc').innerHTML = '';
+    if (previo) aplicarCert(previo, previo.rep);
+    form(); pintar(); numerar();
     m.className = 'msg ok'; m.textContent = `Oferta leída. Faltan ${faltantes().length} datos que no vienen en ella: ` + faltantes().map(nombreCampo).join(', ').toLowerCase() + '.';
   } catch (err) { m.className = 'msg err'; m.textContent = 'No pude leer ese archivo: ' + (err.message || err) + '.'; }
 }
+// ---------- Certificado de Cámara de Comercio ----------
+let cambios = [];
+function aplicarCert(c, i = 0) {
+  const r = c.reps[i], pon = (k, t) => { if (!t) return; const a = E.v[k].trim(); if (a && plano(a) !== plano(t)) cambios.push([k, a]); E.v[k] = t; };
+  cambios = []; c.rep = i; E.cert = c; E.tipo = 'empresa';
+  pon('cliente', c.cliente); pon('nit', c.nit); pon('domicilio', c.domicilio); pon('dirNotif', c.dirNotif); pon('ciudadNotif', c.ciudadNotif); pon('tel', c.tel); pon('correo', c.correo);
+  if (r) { if (E.v.cc.replace(/\D/g, '') !== r.cc.replace(/\D/g, '')) E.v.ccDe = ''; pon('repLegal', r.nombre); pon('cc', r.cc); } // otra cédula: la ciudad de expedición anterior ya no sirve
+  verCert();
+}
+function verCert() {
+  const c = E.cert, m = $('mc'); if (!c) { m.innerHTML = ''; return; }
+  $('dropCT').textContent = c.archivo; const r = c.reps[c.rep], P = [], no = [];
+  for (const [k, t] of [['nit', c.nit], ['domicilio', c.domicilio], ['dirNotif', c.dirNotif], ['tel', c.tel], ['correo', c.correo]]) if (!t) no.push(ETQ[k].toLowerCase());
+  if (!r) no.push('el representante legal y su cédula');
+  if (no.length) P.push('No encontré en el certificado: ' + esc(no.join(', ')) + '. Complétalo a mano.');
+  if (cambios.length) P.push('Reemplacé lo que había: ' + cambios.map(([k, a]) => `${esc(ETQ[k].toLowerCase())} (antes «${esc(a)}»)`).join(', ') + '.');
+  if (r) P.push((r.volteado ? `El certificado trae primero los apellidos; lo puse como <b>${esc(r.nombre)}</b>. Revisa que esté bien.` : r.dudoso ? `Revisa el orden del nombre <b>${esc(r.nombre)}</b>: este certificado suele traer primero los apellidos.` : `Firma <b>${esc(r.nombre)}</b> (${esc(r.cargo.toLowerCase())}).`) + (r.ext ? ' Se identifica con un documento distinto a la cédula de ciudadanía; ajusta el texto del contrato.' : ''));
+  if (r?.supl) P.push('Está firmando el suplente: revisa en el certificado cuándo puede actuar.');
+  if (c.limite) P.push('El certificado menciona autorización de la asamblea, la junta o los socios. Revisa si el representante la necesita para firmar este contrato.');
+  if (c.liquidacion) P.push('Ojo: el certificado indica que la empresa está disuelta o en liquidación.');
+  if (c.edad > 30) P.push(`El certificado es del ${c.expedido}, hace ${c.edad} días. Conviene pedir uno reciente.`);
+  const B = c.reps.map((x, i) => i === c.rep ? '' : `<button type="button" data-rep="${i}">Que firme ${esc(x.nombre)} (${esc(x.cargo.toLowerCase())})</button>`).filter(Boolean);
+  if (c.direccion && plano(val('dirInst')) !== plano(c.direccion)) B.push(`<button type="button" data-inst>Instalar en ${esc(c.direccion)}, ${esc(c.ciudad)}</button>`);
+  m.innerHTML = '<p class="msg ok" style="margin:0">Datos de la empresa llenados.</p><ul>' + P.map(x => `<li>${x}</li>`).join('') + '</ul>' + B.map(b => `<div>${b}</div>`).join('');
+}
+function ponerCert(c, nombre, i = 0) { c.archivo = nombre; activo = null; aplicarCert(c, i); form(); pintar(); const f = faltantes().filter(k => E.of || ['cliente', 'nit', 'repLegal', 'cc', 'ccDe', 'domicilio', 'tel', 'correo', 'dirInst', 'ciudadInst'].includes(k)); $('mc').insertAdjacentHTML('beforeend', f.length ? `<p>Falta por llenar: ${f.map(k => `<button type="button" data-ir="${k}">${esc(nombreCampo(k))}</button>`).join(', ')}.</p>` : ''); }
+async function cargarCert(f) {
+  const m = $('mc'); m.textContent = 'Leyendo ' + f.name + '…';
+  try { const c = await leerCertificado(f); if (!c) throw new Error('no parece un certificado de existencia y representación legal en PDF'); ponerCert(c, f.name); }
+  catch (e) { m.innerHTML = `<p class="msg err" style="margin:0">No pude leer ese archivo: ${esc(e.message || e)}.</p>`; }
+}
+$('mc').addEventListener('click', e => {
+  const d = e.target.dataset, c = E.cert; if (d.ir) return ir(d.ir); if (!c) return;
+  if (d.rep) ponerCert(c, c.archivo, +d.rep);
+  else if ('inst' in d) { E.v.dirInst = c.direccion; E.v.ciudadInst = c.ciudad; form(); pintar(); verCert(); }
+});
+$('fc').addEventListener('change', e => { if (e.target.files[0]) cargarCert(e.target.files[0]); e.target.value = ''; });
+const dc = $('dropC');
+dc.addEventListener('dragover', e => { e.preventDefault(); dc.classList.add('over'); });
+dc.addEventListener('dragleave', () => dc.classList.remove('over'));
+dc.addEventListener('drop', e => { e.preventDefault(); dc.classList.remove('over'); if (e.dataTransfer.files[0]) cargarCert(e.dataTransfer.files[0]); });
 $('fx').addEventListener('change', e => { if (e.target.files[0]) cargar(e.target.files[0]); e.target.value = ''; });
 const dr = $('drop');
 dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('over'); });
@@ -308,7 +353,7 @@ $('num').addEventListener('input', e => { const R = E.reg; R.auto = R.deOferta =
 $('num').addEventListener('change', e => { if (!e.target.value.trim()) { E.reg = nuevo().reg; numerar(); } });
 $('nuevoC').onclick = () => {
   if ((E.v.cliente || E.filas.length) && !confirm('¿Empezar un contrato nuevo? Se borra lo que hay en pantalla.')) return;
-  E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m1').textContent = $('m3').textContent = ''; $('dropT').textContent = 'Suelta aquí la oferta o haz clic para elegirla'; form(); pintar(); numerar();
+  E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m1').textContent = $('m3').textContent = ''; $('dropT').textContent = 'Suelta aquí la oferta o haz clic para elegirla'; $('dropCT').textContent = 'Certificado de Cámara de Comercio'; $('mc').innerHTML = ''; form(); pintar(); numerar();
 };
 $('mn').addEventListener('click', async e => {
   if (e.target.id !== 'otraC') return;
@@ -392,7 +437,7 @@ hot?.snapshot?.(() => E);
 function guardar() { try { sessionStorage.setItem('contrato-borrador', JSON.stringify(E)); } catch (e) {} }
 function arrancar(d) {
   if (!d?.v) { try { d = JSON.parse(sessionStorage.getItem('contrato-borrador') || 'null'); } catch (e) { d = null; } }
-  if (d?.v) { E = Object.assign(nuevo(), d); if (E.archivo) $('dropT').textContent = E.archivo; }
+  if (d?.v) { E = Object.assign(nuevo(), d); if (E.archivo) $('dropT').textContent = E.archivo; if (E.cert) verCert(); }
   form(); pintar(); numerar();
 }
 hot?.ready ? hot.ready(arrancar) : arrancar(hot?.data);
