@@ -6,7 +6,16 @@ Página web que lee la oferta (PDF o Word) y arma el contrato de suministro e in
 2. Completa lo que no viene en la oferta (cédula o NIT, domicilio, dirección, contacto).
 3. Edita el contrato en pantalla y descárgalo en Word o PDF.
 
-Todo corre en el navegador; ni la oferta ni los datos del cliente se envían a ningún servidor. No subas a este repositorio ofertas ni contratos de clientes.
+La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el contrato se guarda en el SharePoint de Salva con la cuenta de Microsoft de quien lo genera.
+
+## Consecutivo
+
+`SE-` + fecha (DDMMAAAA) + consecutivo de mínimo 3 cifras, por ejemplo `SE-23122026001`. El consecutivo sigue de corrido (no vuelve a 001 cada día) y lo comparten contratos y cotizaciones (`generador-diapositivas-solares` carga `consecutivo.js` de aquí). Si la oferta ya trae número `SE-…`, el contrato usa ese mismo. Se aparta al descargar; volver a descargar el mismo contrato no gasta otro.
+
+- Lista **Contratos** y carpeta **Documentos / Contratos generados**, en el sitio Salva Energy – Flujo de Trabajo.
+- App propia en Entra ID (`contratos-salva`; su id va en `clientId` de `consecutivo.js`), con `https://sguerrero-dev.github.io/generador-contratos/auth.html` como URI de redirección de tipo *aplicación de página única*.
+
+ No subas a este repositorio ofertas ni contratos de clientes.
 
 | Archivo | Qué hace |
 |---|---|
@@ -15,4 +24,6 @@ Todo corre en el navegador; ni la oferta ni los datos del cliente se envían a n
 | `lector.js` | Lectura de la oferta |
 | `plantilla.js` | Texto del contrato: `**negrita**`, `{{campo}}` |
 | `salida.js` | Word y PDF |
+| `consecutivo.js` | Número automático y registro en SharePoint |
+| `auth.html` | Regreso del inicio de sesión de Microsoft |
 | `fuentes.js` | Letra del PDF (Liberation Serif, SIL OFL) |

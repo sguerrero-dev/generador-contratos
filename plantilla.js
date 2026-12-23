@@ -1,5 +1,6 @@
 // Texto del contrato. **negrita**, {{campo}} = dato que cambia, "if" = solo sale en ese caso.
 window.PLANTILLA = [
+{"id": "n0", "k": "tit", "t": "**CONTRATO No. {{numCon}}**"},
 {"id": "b0", "k": "tit", "t": "**CONTRATO DE DISEÑO, SUMINISTRO, INSTALACIÓN Y PUESTA EN MARCHA DEL SISTEMA SOLAR FOTOVOLTAICO PARA {{CLIENTE}}**"},
 {"id": "b1", "k": "par", "t": "Entre los suscritos, a saber:"},
 {"id": "b2", "k": "par", "t": "**1. {{CLIENTE}}{{razonSocial}}**"},

@@ -34,13 +34,13 @@ const GRUPOS = [
 ];
 const SALVA = [['salvaRep', 'Representante legal', 'Marjorie Katherine Jiménez Guerra', 1], ['salvaCC', 'Cédula (número y ciudad)', '', 1], ['salvaDir', 'Dirección', 'Calle 96 # 46-99 Oficina 103', 1], ['salvaTel', 'Teléfono'], ['salvaCorreo', 'Correo', 'mkjimenez@salva-energy.com']];
 const ETQ = {}; [...GRUPOS.flatMap(g => g[1]), ...SALVA].forEach(c => { ETQ[c[0]] = c[1].replace(/ \(vac.*/, ''); });
-ETQ.bateria = 'Descripción de las baterías'; ETQ.salvaCC = 'Cédula del representante de Salva'; ETQ.salvaTel = 'Teléfono de Salva'; ETQ.cc = 'Cédula del cliente'; ETQ.ccDe = 'Ciudad de expedición de la cédula';
+ETQ.numCon = 'Contrato No.'; ETQ.bateria = 'Descripción de las baterías'; ETQ.salvaCC = 'Cédula del representante de Salva'; ETQ.salvaTel = 'Teléfono de Salva'; ETQ.cc = 'Cédula del cliente'; ETQ.ccDe = 'Ciudad de expedición de la cédula';
 const HITOS = ['a la firma del presente Contrato con la debida presentación de las pólizas', 'con la llegada de paneles', 'con la llegada de inversores', 'con la puesta en servicio'];
 
 const nuevo = () => {
   const v = {}; for (const [, cs] of GRUPOS) for (const c of cs) v[c[0]] = c[2] || '';
-  v.bateria = '';
-  return { v, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, of: null, archivo: '' };
+  v.bateria = ''; v.numCon = '';
+  return { v, reg: { auto: true, usado: false, id: null, deOferta: false }, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, of: null, archivo: '' };
 };
 let E = nuevo(), S = {}, undo = [];
 for (const c of SALVA) S[c[0]] = c[2] || '';
@@ -205,7 +205,7 @@ function resumen() {
   $('mp').className = 'msg' + (sumaPct() === 100 ? ' ok' : ' err'); $('mp').textContent = sumaPct() === 100 ? 'Suman 100%: ' + montos().map(x => '$ ' + pesos(x)).join(' · ') : `Los porcentajes suman ${String(sumaPct()).replace('.', ',')}%, deben sumar 100%.`;
 }
 function form() {
-  document.querySelectorAll('#campos [data-k]').forEach(i => { i.value = i.dataset.k in S ? S[i.dataset.k] : E.v[i.dataset.k] || ''; });
+  $('c-numCon').value = E.v.numCon; document.querySelectorAll('#campos [data-k]').forEach(i => { i.value = i.dataset.k in S ? S[i.dataset.k] : E.v[i.dataset.k] || ''; });
   opciones(); listas(); resumen();
 }
 function opciones() {
@@ -279,7 +279,8 @@ async function cargar(f) {
     const req = { cliente: 'el cliente', numCot: 'el número de cotización', fechaCot: 'la fecha', kwp: 'la potencia', nPaneles: 'los paneles', inversores: 'los inversores', gen: 'la generación' };
     const mal = Object.keys(req).filter(k => !o[k]).map(k => req[k]); if (!o.filas?.length) mal.push('la tabla de precios'); if (!o.pagos.length) mal.push('la forma de pago');
     E.of = { leidoMal: mal, garMat: o.garMatOferta, upme: o.upme, total: o.total, dias: Object.fromEntries(Object.keys(DIAS).map(k => [k, o[k]])) }; E.archivo = f.name;
-    $('dropT').textContent = f.name; form(); pintar();
+    if (SE.es(E.v.numCot)) { E.v.numCon = E.v.numCot.toUpperCase(); E.reg = { auto: false, usado: false, id: null, deOferta: true }; }
+    $('dropT').textContent = f.name; form(); pintar(); numerar();
     m.className = 'msg ok'; m.textContent = `Oferta leída. Faltan ${faltantes().length} datos que no vienen en ella: ` + faltantes().map(nombreCampo).join(', ').toLowerCase() + '.';
   } catch (err) { m.className = 'msg err'; m.textContent = 'No pude leer ese archivo: ' + (err.message || err) + '.'; }
 }
@@ -288,6 +289,33 @@ const dr = $('drop');
 dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('over'); });
 dr.addEventListener('dragleave', () => dr.classList.remove('over'));
 dr.addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('over'); if (e.dataTransfer.files[0]) cargar(e.dataTransfer.files[0]); });
+
+// ---------- Consecutivo ----------
+const mn = (t, c = '') => { $('mn').className = 'msg ' + c; $('mn').innerHTML = t; };
+const sinLista = e => e?.code === 'sin-lista' ? ' <button type="button" id="crearL">Crear la lista en SharePoint</button>' : '';
+let turno = 0;
+async function numerar() { // muestra el número que sigue; queda apartado al descargar
+  const R = E.reg, t = ++turno;
+  if (R.id) return mn('Guardado en SharePoint.', 'ok');
+  if (R.deOferta) return mn('Es el mismo número de la cotización.');
+  if (!R.auto || R.usado) return mn(R.usado ? 'Falta guardarlo en SharePoint: se intenta de nuevo al descargar.' : '');
+  if (!E.v.numCon) { poner('numCon', SE.armar(1)); pintar(); }
+  const p = await SE.proximo(); if (t !== turno || E.reg !== R || !R.auto || R.id || R.usado) return;
+  poner('numCon', p.num); pintar();
+  mn(p.compartido ? 'Automático. Queda apartado al descargar.' : 'Automático.' + (/falta conectar/.test(p.error?.message) ? ' Falta conectar SharePoint: por ahora se cuenta solo en este navegador.' : ' Al descargar se conecta con SharePoint y se confirma.') + sinLista(p.error));
+}
+$('num').addEventListener('input', e => { const R = E.reg; R.auto = R.deOferta = false; poner('numCon', e.target.value.trim()); mn(''); pintar(); });
+$('num').addEventListener('change', e => { if (!e.target.value.trim()) { E.reg = nuevo().reg; numerar(); } });
+$('nuevoC').onclick = () => {
+  if ((E.v.cliente || E.filas.length) && !confirm('¿Empezar un contrato nuevo? Se borra lo que hay en pantalla.')) return;
+  E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m1').textContent = $('m3').textContent = ''; $('dropT').textContent = 'Suelta aquí la oferta o haz clic para elegirla'; form(); pintar(); numerar();
+};
+$('form').addEventListener('click', async e => {
+  if (e.target.id !== 'crearL') return;
+  mn('Creando la lista…');
+  try { await SE.crearLista(); mn('Lista creada.', 'ok'); numerar(); } catch (err) { mn('No se pudo crear la lista: ' + esc(SE.motivo(err)) + '. <button type="button" id="crearL">Intentar de nuevo</button>', 'err'); }
+});
+const datosSP = () => ({ Estado: 'Contrato', Cliente: val('cliente'), Documento: E.tipo === 'empresa' ? val('nit') : val('cc'), Cotizacion: val('numCot'), Fecha: new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }), kWp: aNum(val('kwp')), ValorTotal: precio() || null, Ciudad: val('ciudadInst'), Telefono: val('tel'), Correo: val('correo') });
 
 // ---------- Descargas ----------
 let descargas = null;
@@ -302,8 +330,18 @@ const salida = () => bloques().map(b => ({ ...b, runs: (b.r || []).map(x => { if
 async function descargar(btn, ext, fn) {
   const m = $('m3'); btn.disabled = true; m.className = 'msg'; m.textContent = 'Armando el contrato…';
   try {
-    const nom = ('Contrato ' + (val('cliente') || 'sin nombre')).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + ext;
-    await bajar(nom, await fn(salida(), tabla(), firmas(LINEA), $('resaltar').checked));
+    const R = E.reg; let falla = null; turno++;
+    m.textContent = 'Apartando el número en SharePoint…';
+    try { const r = await SE.registrar({ ...R, num: val('numCon') }, datosSP()); R.id = r.id; poner('numCon', r.num); pintar(); }
+    catch (e) { if (e.code === 'repetido') throw e; falla = e; SE.usarLocal(val('numCon')); }
+    R.usado = true; m.textContent = 'Armando el contrato…';
+    const nom = ('Contrato ' + val('numCon') + ' ' + (val('cliente') || 'sin nombre')).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + ext;
+    const blob = await fn(salida(), tabla(), firmas(LINEA), $('resaltar').checked);
+    await bajar(nom, blob);
+    if (!falla) try { await SE.adjuntar(R.id, nom, blob); } catch (e) { falla = e; }
+    guardar();
+    if (falla) mn(`${R.id ? 'El número quedó guardado, pero el archivo no' : 'No se guardó en SharePoint, y el número podría repetirse en otro computador'}: ${esc(SE.motivo(falla))}. Descárgalo otra vez para reintentar.` + sinLista(falla), 'err');
+    else mn('Guardado en SharePoint: lista Contratos y carpeta Contratos generados.', 'ok');
     const f = faltantes(); m.className = 'msg ' + (f.length ? 'err' : 'ok');
     m.innerHTML = f.length ? 'Descargado, pero con líneas en blanco por llenar: <span id="faltan">' + f.map(c => `<button data-ir="${c}">${esc(nombreCampo(c))}</button>`).join(', ') + '</span>.' : 'Contrato descargado.';
   } catch (e) { const no = /declin|cancel|denied/i.test((e.code || '') + e.message); m.className = 'msg err'; m.textContent = no ? 'Descarga cancelada.' : 'No se pudo descargar: ' + (e.message || e) + '.'; }
@@ -320,7 +358,7 @@ function guardar() { try { sessionStorage.setItem('contrato-borrador', JSON.stri
 function arrancar(d) {
   if (!d?.v) { try { d = JSON.parse(sessionStorage.getItem('contrato-borrador') || 'null'); } catch (e) { d = null; } }
   if (d?.v) { E = Object.assign(nuevo(), d); if (E.archivo) $('dropT').textContent = E.archivo; }
-  form(); pintar();
+  form(); pintar(); numerar();
 }
 hot?.ready ? hot.ready(arrancar) : arrancar(hot?.data);
 }

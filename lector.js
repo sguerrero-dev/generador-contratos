@@ -80,7 +80,7 @@ async function leerWord(buf) {
 
 function interpretar(L, tabla) {
   const T = L.map(l => l.t).join('\n'), P = T.replace(/\s+/g, ' '), o = {}; let m;
-  if (m = P.match(/Cotizaci[oó]n\s*(?:No\.?|N[°º]\.?|#)?\s*([A-Z]?-?\d[\w-]*)/i)) o.numCot = m[1];
+  if (m = P.match(/Cotizaci[oó]n\s*(?:No\.?|N[°º]\.?|#)?\s*([A-Z]{0,3}-?\d[\w-]*)/i)) o.numCot = m[1];
   if (m = P.match(/(\d{1,2}) de ([a-zé]+) del? (\d{4})/i)) o.fechaCot = `${+m[1]} de ${m[2].toLowerCase()} de ${m[3]}`;
   const ia = L.findIndex(l => /^Asunto\s*:/i.test(l.t));
   if (ia > 0) { const [n, ...r] = L[ia - 1].t.replace(/^(Señor(es|a)?|Sr[a]?\.?)\s*:?\s+/i, '').split(','); o.cliente = n.trim(); o.lugar = r.join(',').trim(); }

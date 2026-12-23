@@ -38,6 +38,7 @@ label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
 .tot{display:flex;justify-content:space-between;font-weight:600;padding-top:6px}
 #avisos{margin:12px 0 0;padding:12px 14px 12px 32px;background:light-dark(#fff4d6,#3a2e0e);border-radius:10px;font-size:14px}#avisos li+li{margin-top:6px}
 #avisos button,#faltan button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+#num{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:14px}#mn button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .barra{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .barra .res{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px}.barra .res input{width:20px;height:20px;accent-color:#31674A}
 #hoja{background:#fff;color:#111;color-scheme:light;font:16px/1.4 'Times New Roman',Tinos,'Liberation Serif',serif;max-width:850px;padding:56px clamp(18px,7vw,84px);box-shadow:0 0 0 1px var(--line),0 6px 18px #0002;border-radius:4px}
@@ -62,6 +63,8 @@ label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
   <label class="drop" id="drop"><strong id="dropT">Suelta aquí la oferta o haz clic para elegirla</strong><span class="hint">PDF o Word (.docx). El archivo no sale de tu navegador.</span><input type="file" id="fx" accept=".pdf,.docx"></label>
   <p class="msg" id="m1" role="status"></p>
   <ul id="avisos" hidden></ul>
+  <div id="num"><label class="f">Contrato No.<input class="t" id="c-numCon" data-k="numCon" autocomplete="off"></label><button class="btn sec" id="nuevoC" type="button">Contrato nuevo</button></div>
+  <p class="msg" id="mn" role="status"></p>
   <h2 style="margin-top:26px">2. Completa y revisa</h2>
   <p class="hint">Lo de la oferta se llena solo. Todo se puede cambiar, aquí o directamente en el contrato.</p>
   <div id="campos"></div>
@@ -82,9 +85,11 @@ label.f{display:grid;gap:3px;font-size:14px;color:var(--mut)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.12/build/pdfmake.min.js"></script>
 <script src="fuentes.js"></script>
-<script src="plantilla.js?v=20261222a"></script>
-<script src="lector.js?v=20261222a"></script>
-<script src="salida.js?v=20261222a"></script>
-<script src="app.js?v=20261222a"></script>
+<script src="plantilla.js?v=20261223a"></script>
+<script src="lector.js?v=20261223a"></script>
+<script src="salida.js?v=20261223a"></script>
+<script src="vendor/msal-browser.min.js"></script>
+<script src="consecutivo.js?v=20261223a"></script>
+<script src="app.js?v=20261223a"></script>
 </body>
 </html>
