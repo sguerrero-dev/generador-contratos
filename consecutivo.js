@@ -80,6 +80,12 @@ window.SE = (() => {
     local.set(Math.max(local.get(), nDe(num)));
     return { num, id };
   }
+  // Todo lo guardado, lo más nuevo primero (para el buscador)
+  async function todos(ventana) {
+    const { g, base } = await lista(ventana), out = []; let u = `${base}?$expand=fields($select=Title,Estado,Cliente,Documento,Cotizacion,Fecha,kWp,ValorTotal,Ciudad,Telefono,Correo,GeneradoPor,Enlace)&$top=999`;
+    while (u) { const r = await g(u); out.push(...r.value.map(x => ({ id: +x.id, ...x.fields }))); u = r['@odata.nextLink']; }
+    return out.sort((a, b) => b.id - a.id);
+  }
   // Sube el archivo a Documentos / Contratos generados y deja el enlace en la fila
   async function adjuntar(id, nombre, blob) {
     const { g, base } = await lista(true), d = await g(`/sites/${ids.s}/drive?$select=id,webUrl`);
@@ -88,5 +94,5 @@ window.SE = (() => {
   }
   const usarLocal = num => local.set(Math.max(local.get(), nDe(num)));
   const motivo = e => /user_cancelled/i.test(e.errorCode || '') ? 'se cerró el inicio de sesión' : /popup_window|empty_window/i.test(e.errorCode || '') ? 'el navegador bloqueó la ventana de Microsoft; permítela y repite' : e.message || String(e);
-  return { cuenta, cambiarCuenta, proximo, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
+  return { cuenta, cambiarCuenta, proximo, todos, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
 })();

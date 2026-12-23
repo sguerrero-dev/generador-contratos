@@ -316,6 +316,42 @@ $('mn').addEventListener('click', async e => {
 });
 const datosSP = () => ({ Estado: 'Contrato', Cliente: val('cliente'), Documento: E.tipo === 'empresa' ? val('nit') : val('cc'), Cotizacion: val('numCot'), Fecha: new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }), kWp: aNum(val('kwp')), ValorTotal: precio() || null, Ciudad: val('ciudadInst'), Telefono: val('tel'), Correo: val('correo') });
 
+// ---------- Buscador ----------
+const plano = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+let guardados = null, pedido = 0;
+function pintarBusca() {
+  if (!guardados) return;
+  const q = plano($('busQ').value).split(/\s+/).filter(Boolean), est = document.querySelector('[name=busE]:checked').value;
+  const R = guardados.filter(f => (!est || f.Estado === est) && q.every(p => f._t.includes(p) || (/^[\d.,-]+$/.test(p) && f._n.includes(p.replace(/\D/g, '') || p))));
+  const ver = R.slice(0, 100), n = R.length;
+  $('busM').className = 'msg'; $('busM').textContent = !guardados.length ? 'Todavía no hay contratos guardados.' : !n ? 'No encontré ninguno con esos datos.' : (n === 1 ? '1 resultado' : n + ' resultados') + (n > 100 ? '. Se muestran los 100 más recientes; escribe algo más para afinar.' : '');
+  $('busR').innerHTML = ver.map(f => {
+    const u = /^https:\/\/salvaenergy\.sharepoint\.com\//.test(f.Enlace || '') ? f.Enlace + (/\.docx$/i.test(f.Enlace) ? '?web=1' : '') : '';
+    const d = [f.Title, f.Estado, f.Fecha, f.Documento, f.Ciudad, f.kWp ? String(f.kWp).replace('.', ',') + ' kWp' : '', f.ValorTotal ? '$ ' + pesos(f.ValorTotal) : '', f.GeneradoPor ? 'por ' + f.GeneradoPor : ''].filter(Boolean);
+    return `<li><b>${esc(f.Cliente || 'Sin nombre')}</b><p>${d.map(esc).join(' · ')}</p>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Abrir</a>` : ''}</li>`;
+  }).join('');
+}
+async function cargarBusca(ventana) {
+  const t = ++pedido, m = $('busM'); m.className = 'msg'; if (!guardados) m.textContent = 'Buscando en SharePoint…';
+  try {
+    const r = await SE.todos(ventana); if (t !== pedido) return;
+    guardados = r.map(f => { const _t = plano([f.Title, f.Cliente, f.Documento, f.Cotizacion, f.Fecha, f.Ciudad, f.Telefono, f.Correo, f.GeneradoPor].join(' ')); return { ...f, _t, _n: [f.Title, f.Documento, f.Telefono].map(x => String(x ?? '').replace(/\D/g, '')).join(' ') }; });
+    pintarBusca();
+  } catch (e) {
+    if (t !== pedido) return; guardados = null; $('busR').innerHTML = ''; const sin = e.code === 'sin-cuenta';
+    m.className = 'msg' + (sin ? '' : ' err'); m.innerHTML = sin ? 'Los contratos son privados. <button type="button" data-entrar>Entra con tu cuenta de Salva</button> para buscarlos.' : `No se pudo buscar: ${esc(SE.motivo(e))}. <button type="button" data-entrar>Entrar con otra cuenta</button>`;
+  }
+}
+$('bBuscar').onclick = () => { $('busca').showModal(); $('busQ').focus(); cargarBusca(false); };
+$('busX').onclick = () => $('busca').close();
+$('busca').addEventListener('click', async e => {
+  if (e.target === $('busca')) return $('busca').close();
+  if (!e.target.closest('[data-entrar]')) return;
+  try { await SE.cambiarCuenta(); await cargarBusca(false); numerar(); } catch (err) { $('busM').className = 'msg err'; $('busM').innerHTML = `No se pudo entrar: ${esc(SE.motivo(err))}. <button type="button" data-entrar>Intentar de nuevo</button>`; }
+});
+$('busQ').addEventListener('input', pintarBusca);
+document.querySelectorAll('[name=busE]').forEach(r => r.addEventListener('change', pintarBusca));
+
 // ---------- Descargas ----------
 let descargas = null;
 if (window.claude?.use) claude.use('downloads').then(d => { descargas = d; }).catch(() => {});
