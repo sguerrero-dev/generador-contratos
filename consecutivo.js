@@ -2,14 +2,13 @@
 // Lo usan el generador de contratos y el de cotizaciones: un solo contador para los dos.
 window.SE = (() => {
   const CFG = {
-    clientId: '', // app propia "contratos-salva" en Entra ID de Salva (vacío = SharePoint sin conectar)
+    clientId: '87e3e0fe-2b04-4bd9-a9cb-98d0b5722a69', // app "contratos-salva" en Entra ID de Salva
     tenant: 'ef96ce33-bf4b-40b7-9954-1838a49c0f36',
     redirect: 'https://sguerrero-dev.github.io/generador-contratos/auth.html',
     site: 'salvaenergy.sharepoint.com:/sites/SalvaEnergy-FlujodeTrabajo',
     list: 'Contratos', carpeta: 'Contratos generados',
   };
-  const LEER = ['https://graph.microsoft.com/Sites.ReadWrite.All'], CREAR = ['https://graph.microsoft.com/Sites.Manage.All'];
-  const COLS = [['Estado'], ['Cliente'], ['Documento', 'Cédula o NIT'], ['Cotizacion', 'Cotización No.'], ['Fecha'], ['kWp', '', 'number'], ['ValorTotal', 'Valor total', 'number'], ['Ciudad'], ['Telefono', 'Teléfono'], ['Correo'], ['GeneradoPor', 'Generado por'], ['Enlace', 'Archivo']];
+  const LEER = ['https://graph.microsoft.com/Sites.ReadWrite.All'];
   const RE = /^SE-(\d{8})(\d{3,})$/i;
   const nDe = s => { const m = String(s || '').trim().match(RE); return m ? +m[2] : 0; };
   const armar = (n, f = new Date()) => 'SE-' + String(f.getDate()).padStart(2, '0') + String(f.getMonth() + 1).padStart(2, '0') + f.getFullYear() + String(n).padStart(3, '0');
@@ -38,7 +37,7 @@ window.SE = (() => {
     const tk = await token(LEER, ventana), g = (u, o) => graph(tk, u, o);
     if (!ids) {
       const s = await g(`/sites/${CFG.site}?$select=id`), l = (await g(`/sites/${s.id}/lists?$select=id,displayName&$top=500`)).value.find(x => x.displayName === CFG.list);
-      if (!l) throw Object.assign(new Error('todavía no existe la lista "Contratos" en SharePoint'), { code: 'sin-lista' });
+      if (!l) throw Object.assign(new Error('no encuentro la lista "Contratos" en SharePoint'), { code: 'sin-lista' });
       ids = { s: s.id, l: l.id };
     }
     const base = `/sites/${ids.s}/lists/${ids.l}/items`;
@@ -84,13 +83,7 @@ window.SE = (() => {
     await g(`/drives/${d.id}/root:/${encodeURIComponent(CFG.carpeta)}/${encodeURIComponent(nombre)}:/content`, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } });
     await g(`${base}/${id}/fields`, { method: 'PATCH', body: JSON.stringify({ Enlace: `${d.webUrl}/${encodeURIComponent(CFG.carpeta)}/${encodeURIComponent(nombre)}` }) });
   }
-  async function crearLista() { // una sola vez, por alguien que pueda crear listas en el sitio
-    const tk = await token(CREAR, true), s = await graph(tk, `/sites/${CFG.site}?$select=id`);
-    const ya = (await graph(tk, `/sites/${s.id}/lists?$select=id,displayName&$top=500`)).value.some(x => x.displayName === CFG.list);
-    if (!ya) await graph(tk, `/sites/${s.id}/lists`, { method: 'POST', body: JSON.stringify({ displayName: CFG.list, list: { template: 'genericList' }, columns: COLS.map(([name, l, t]) => ({ name, displayName: l || name, ...(name === 'Enlace' ? { text: { allowMultipleLines: true, textType: 'plain' } } : t ? { number: {} } : { text: {} }) })) }) });
-    ids = null;
-  }
   const usarLocal = num => local.set(Math.max(local.get(), nDe(num)));
   const motivo = e => /user_cancelled/i.test(e.errorCode || '') ? 'se cerró el inicio de sesión' : /popup_window|empty_window/i.test(e.errorCode || '') ? 'el navegador bloqueó la ventana de Microsoft; permítela y repite' : e.message || String(e);
-  return { proximo, registrar, adjuntar, crearLista, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
+  return { proximo, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
 })();
