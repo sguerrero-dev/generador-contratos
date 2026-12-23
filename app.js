@@ -443,6 +443,9 @@ async function cargarBusca(ventana) {
   const t = ++pedido, m = $('busM'); m.className = 'msg'; if (!guardados) m.textContent = 'Buscando en SharePoint…';
   try {
     const r = await SE.todos(ventana); if (t !== pedido) return;
+    // primero los del consecutivo SE, después los anteriores del más nuevo al más viejo
+    const orden = f => (SE.es(f.Title) ? 'b' + String(SE.nDe(f.Title)).padStart(9, '0') : 'a' + String(f.Fecha || '').split('/').reverse().join(''));
+    r.sort((a, b) => orden(b).localeCompare(orden(a)));
     guardados = r.map(f => { const _t = plano([f.Title, f.Cliente, f.Documento, f.Cotizacion, f.Fecha, f.Ciudad, f.Telefono, f.Correo, f.GeneradoPor].join(' ')); return { ...f, _t, _n: [f.Title, f.Documento, f.Telefono].map(x => String(x ?? '').replace(/\D/g, '')).join(' ') }; });
     pintarBusca();
   } catch (e) {
