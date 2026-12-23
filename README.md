@@ -28,6 +28,7 @@ La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el
 | `lector.js` | Lectura de la oferta |
 | `certificado.js` | Lectura del certificado de Cámara de Comercio (PDF) |
 | `plantilla.js` | Texto del contrato: `**negrita**`, `{{campo}}` |
+| `cedula.js` | Lectura de cédulas, pasaportes y otros documentos (código de barras, MRZ y texto), en el navegador |
 | `salida.js` | Word y PDF |
 | `consecutivo.js` | Número automático y registro en SharePoint |
 | `auth.html` | Regreso del inicio de sesión de Microsoft |

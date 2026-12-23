@@ -26,7 +26,7 @@ const ORD = ['', 'segundo', 'tercer', 'cuarto', 'quinto', 'sexto', 'séptimo', '
 // ---------- Campos ----------
 // [id, etiqueta, valor inicial, ancho completo, solo para]
 const GRUPOS = [
-  ['Cliente', [['cliente', 'Nombre o razón social', '', 1], ['nit', 'NIT', '', 0, 'empresa'], ['repLegal', 'Representante legal', '', 0, 'empresa'], ['cc', 'Cédula'], ['ccDe', 'Expedida en'], ['domicilio', 'Domicilio (ciudad y departamento)', '', 1], ['tel', 'Teléfono'], ['correo', 'Correo electrónico']]],
+  ['Cliente', [['cliente', 'Nombre o razón social', '', 1], ['nit', 'NIT', '', 0, 'empresa'], ['repLegal', 'Representante legal', '', 0, 'empresa'], ['cc', 'Cédula'], ['ccDe', 'Expedida en'], ['tDoc', 'Tipo de documento', 'Cédula de ciudadanía', 1], ['domicilio', 'Domicilio (ciudad y departamento)', '', 1], ['tel', 'Teléfono'], ['correo', 'Correo electrónico']]],
   ['Dónde se instala', [['dirInst', 'Dirección de instalación', '', 1], ['ciudadInst', 'Ciudad de instalación'], ['nSistemas', 'Cantidad de sistemas', '1'], ['dirNotif', 'Dirección para notificaciones (vacía = la de instalación)', '', 1], ['ciudadNotif', 'Ciudad para notificaciones (vacía = el domicilio)', '', 1]]],
   ['Oferta y equipos', [['numCot', 'Cotización No.'], ['fechaCot', 'Fecha de la cotización'], ['kwp', 'Potencia (kWp)'], ['gen', 'Generación promedio (kWh-mes)'], ['nPaneles', 'Paneles'], ['wPanel', 'Potencia del panel (W)'], ['marcaPanel', 'Marca de paneles', 'ZN-SHINE - GL o Trina Solar o JA Solar', 1], ['inversores', 'Inversores', '', 1], ['marcaInv', 'Marca del inversor', 'GoodWe'], ['marcaEstr', 'Marca de la estructura', 'STAK']]],
   ['Plazos (días calendario)', [['dDis', 'Diseño', '15'], ['dPro', 'Procura', '15'], ['dIns', 'Instalación', '15'], ['dPru', 'Pruebas y puesta en servicio', '8']]],
@@ -40,12 +40,14 @@ const HITOS = ['a la firma del presente Contrato con la debida presentación de 
 const nuevo = () => {
   const v = {}; for (const [, cs] of GRUPOS) for (const c of cs) v[c[0]] = c[2] || '';
   v.bateria = ''; v.numCon = '';
-  return { v, reg: { auto: true, usado: false, id: null, deOferta: false }, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, cert: null, of: null, archivo: '' };
+  return { v, reg: { auto: true, usado: false, id: null, deOferta: false }, tipo: 'natural', bat: false, iva: true, filas: [], total: null, pagos: [['35', HITOS[0]], ['25', HITOS[1]], ['20', HITOS[2]], ['20', HITOS[3]]].map(([pct, h]) => ({ pct, h })), ed: {}, del: {}, extra: {}, cert: null, ced: null, of: null, archivo: '' };
 };
 let E = nuevo(), S = {}, undo = [];
 for (const c of SALVA) S[c[0]] = c[2] || '';
 try { Object.assign(S, JSON.parse(localStorage.getItem('contratos-salva') || '{}')); } catch (e) {}
 const val = k => (k in S ? S[k] : E.v[k] || '').trim();
+
+const esCC = () => !val('tDoc') || /ciudadan/i.test(val('tDoc'));
 
 // ---------- Cálculos ----------
 function totales() {
@@ -80,6 +82,8 @@ function dato(k) {
     case 'total': return { t: precio() ? pesos(precio()) : '', c: 'tabla' };
     case 'iva': return { t: P.c - P.a > 0 ? pesos(P.c - P.a) : '', c: 'tabla' };
     case 'ivaIncl': return { t: E.iva ? ' IVA incluido' : '', o: 1 };
+    case 'tDocCorto': return { t: esCC() ? 'CC' : val('tDoc'), o: 1 };
+    case 'tDocLargo': return { t: esCC() ? 'Cédula' : val('tDoc'), o: 1 };
     case 'garMatU': return { t: aNum(val('garMat')) === 1 ? 'año' : 'años', c: 'garMat' };
     case 'pagoPrevio': { const n = E.pagos.length; return { t: n > 2 ? ORD[n - 2] + ' pago' : 'anticipo', c: 'pago' + Math.max(n - 2, 0) }; }
   }
@@ -115,7 +119,7 @@ function tabla() {
   return { cab: E.iva ? ['Descripción', 'Valor antes de IVA', 'Valor IVA incluido'] : ['Descripción', 'Valor'], filas: E.filas.map(x => E.iva ? [x.d, f(x.a), f(x.c)] : [x.d, f(x.a)]), tot: E.iva ? ['Total general', f(t.a), f(t.c)] : ['Total general', f(t.a)] };
 }
 function firmas(vacio) {
-  const o = (k, e) => val(k) || (vacio ?? `[${e || ETQ[k]}]`), cc = `C.C. No. ${o('cc')} de ${o('ccDe')}`, N = o('cliente').toUpperCase();
+  const o = (k, e) => val(k) || (vacio ?? `[${e || ETQ[k]}]`), cc = `${esCC() ? 'C.C.' : val('tDoc')} No. ${o('cc')} de ${o('ccDe')}`, N = o('cliente').toUpperCase();
   return [E.tipo === 'empresa' ? [N, o('repLegal').toUpperCase(), cc, 'REPRESENTANTE LEGAL'] : [N, N, cc], ['SALVA ENERGY S.A.S.', val('salvaRep').toUpperCase(), 'C.C. No. ' + o('salvaCC'), 'REPRESENTANTE LEGAL']];
 }
 let activo = null; // párrafo que se está escribiendo: no se redibuja
@@ -269,7 +273,7 @@ async function cargar(f) {
     if (!/\.(pdf|docx)$/i.test(f.name)) throw new Error('debe ser PDF o Word .docx');
     const ce = await leerCertificado(f).catch(() => null);
     if (ce) { m.textContent = ''; return ponerCert(ce, f.name); }
-    const o = await leerOferta(f), previo = E.of ? null : E.cert; // un certificado subido antes que la oferta se conserva
+    const o = await leerOferta(f), previo = E.of ? null : E.cert, cedula = E.of ? null : E.ced; // un certificado subido antes que la oferta se conserva
     if (!o.filas?.length && !o.numCot && !o.kwp) throw new Error('no parece una oferta de Salva Energy');
     E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m3').textContent = '';
     for (const k of Object.keys(E.v)) if (o[k]) E.v[k] = o[k];
@@ -284,6 +288,7 @@ async function cargar(f) {
     if (SE.es(E.v.numCot)) { E.v.numCon = E.v.numCot.toUpperCase(); E.reg = { auto: false, usado: false, id: null, deOferta: true }; }
     $('dropT').textContent = f.name; $('dropCT').textContent = 'Certificado de Cámara de Comercio'; $('mc').innerHTML = '';
     if (previo) aplicarCert(previo, previo.rep);
+    if (cedula) { E.ced = cedula; aplicarCed(); } else { $('dropIT').textContent = 'Arrastra aquí la cédula'; $('mi').innerHTML = ''; }
     form(); pintar(); numerar();
     m.className = 'msg ok'; m.textContent = `Oferta leída. Faltan ${faltantes().length} datos que no vienen en ella: ` + faltantes().map(nombreCampo).join(', ').toLowerCase() + '.';
   } catch (err) { m.className = 'msg err'; m.textContent = 'No pude leer ese archivo: ' + (err.message || err) + '.'; }
@@ -294,7 +299,7 @@ function aplicarCert(c, i = 0) {
   const r = c.reps[i], pon = (k, t) => { if (!t) return; const a = E.v[k].trim(); if (a && plano(a) !== plano(t)) cambios.push([k, a]); E.v[k] = t; };
   cambios = []; c.rep = i; E.cert = c; E.tipo = 'empresa';
   pon('cliente', c.cliente); pon('nit', c.nit); pon('domicilio', c.domicilio); pon('dirNotif', c.dirNotif); pon('ciudadNotif', c.ciudadNotif); pon('tel', c.tel); pon('correo', c.correo);
-  if (r) { if (E.v.cc.replace(/\D/g, '') !== r.cc.replace(/\D/g, '')) E.v.ccDe = ''; pon('repLegal', r.nombre); pon('cc', r.cc); } // otra cédula: la ciudad de expedición anterior ya no sirve
+  if (r) { if (E.v.cc.replace(/\D/g, '') !== r.cc.replace(/\D/g, '')) E.v.ccDe = ''; pon('repLegal', r.nombre); pon('cc', r.cc); if (!r.ext) E.v.tDoc = 'Cédula de ciudadanía'; } // otra cédula: la ciudad de expedición anterior ya no sirve
   verCert();
 }
 function verCert() {
@@ -329,6 +334,44 @@ const dc = $('dropC');
 dc.addEventListener('dragover', e => { e.preventDefault(); dc.classList.add('over'); });
 dc.addEventListener('dragleave', () => dc.classList.remove('over'));
 dc.addEventListener('drop', e => { e.preventDefault(); dc.classList.remove('over'); if (e.dataTransfer.files[0]) cargarCert(e.dataTransfer.files[0]); });
+// ---------- Cédula o documento de identidad ----------
+const TDOC = { CC: 'Cédula de ciudadanía', 'C.E.': 'Cédula de extranjería' };
+const mismas = (a, b) => { const A = plano(a).split(/\s+/), B = new Set(plano(b).split(/\s+/)); return A.filter(x => B.has(x)).length >= 2; };
+function aplicarCed() {
+  const c = E.ced, emp = E.tipo === 'empresa', k = emp ? 'repLegal' : 'cliente', P = [], dig = s => String(s).replace(/\W/g, '').toUpperCase();
+  const antesN = E.v[k].trim(), antesC = E.v.cc.trim();
+  if (antesC && c.numero && dig(antesC) !== dig(c.numero)) P.push(`Ojo: antes decía ${esc(antesC)} y en el documento leí ${esc(c.numero)}.${emp && E.cert ? ' No coincide con el certificado de Cámara de Comercio.' : ''}`);
+  if (antesN && c.nombre && plano(antesN) !== plano(c.nombre)) P.push(mismas(antesN, c.nombre) ? `El nombre quedó como «${esc(c.nombre)}» (antes «${esc(antesN)}»).` : `Ojo: el documento es de «${esc(c.nombre)}» y antes decía «${esc(antesN)}».`);
+  if (c.nombre && !(c.incompleto && antesN)) E.v[k] = c.nombre;
+  if (c.numero) { if (dig(antesC) !== dig(c.numero)) E.v.ccDe = ''; E.v.cc = c.numero; }
+  if (c.lugar) E.v.ccDe = c.lugar;
+  if (c.numero) E.v.tDoc = TDOC[c.tipo] || c.tipo;
+  P.unshift(c.numero ? (c.seguro ? 'El número está confirmado con el código del documento.' : '<b>Revisa el número dígito por dígito</b>: lo leí de la imagen y puede fallar.') : '<b>No pude leer el número.</b> Escríbelo a mano o sube una foto más nítida.');
+  if (!c.nombre || c.incompleto) P.push('El nombre no se leyó completo. Revísalo.'); else if (c.nombreDe !== 'barras') P.push('Revisa que el nombre esté bien escrito, incluidas las tildes.');
+  if (c.tipo === 'CC' && !c.lugar && !E.v.ccDe) P.push('Falta la ciudad de expedición: en la cédula amarilla sale al respaldo. Sube también ese lado, o escríbela.');
+  if (c.vence && new Date(c.vence) < new Date()) P.push('El documento está vencido desde el ' + new Date(c.vence).toLocaleDateString('es-CO') + '.');
+  const B = (c.otros || []).slice(0, 3).map(n => `<div><button type="button" data-num="${esc(n)}">Usar mejor el número ${esc(n)}</button></div>`).join('');
+  $('dropIT').textContent = c.archivo; $('mi').innerHTML = `<p class="msg ok" style="margin:0">${esc(TDOC[c.tipo] || c.tipo)}${c.pais && c.pais !== 'COL' ? ' · ' + esc(PAIS3[c.pais] || c.pais) : ''}: ${esc([c.nombre, c.numero, c.lugar && 'expedida en ' + c.lugar].filter(Boolean).join(', '))}</p><ul>${P.map(x => `<li>${x}</li>`).join('')}</ul>${B}`;
+}
+let leyendo = false;
+async function cargarCed(fs) {
+  const m = $('mi'), F = [...fs].slice(0, 4); if (!F.length || leyendo) return; leyendo = true; m.textContent = 'Abriendo…';
+  try {
+    if (F.some(f => !/\.(pdf|jpe?g|png|webp|heic|heif|bmp)$/i.test(f.name) && !/^image\//.test(f.type))) throw new Error('debe ser una foto (JPG, PNG) o un PDF');
+    const c = await leerCedula(F, t => { m.textContent = t + ' Puede tardar unos segundos.'; }); if (!c) throw new Error('no encontré los datos. Usa una foto derecha, sin brillo y que llene el cuadro');
+    // el segundo lado subido aparte se suma al primero
+    const p = E.ced, n = s => String(s || '').replace(/\W/g, ''); let r = c;
+    if (p && (!c.numero || n(c.numero) === n(p.numero) || !p.numero)) { const a = c.seguro && !p.seguro ? c : p, b = a === c ? p : c; r = { ...a, nombre: a.nombre && !a.incompleto ? a.nombre : b.nombre || a.nombre, numero: a.numero || b.numero, lugar: c.lugar || p.lugar, otros: a.otros }; if (!a.numero) { r.tipo = b.tipo; r.seguro = b.seguro; } if (!a.nombre || a.incompleto && b.nombre) { r.incompleto = b.incompleto; r.nombreDe = b.nombreDe; } }
+    r.archivo = F.map(f => f.name).join(', '); activo = null; E.ced = r; aplicarCed(); form(); pintar();
+  } catch (e) { m.innerHTML = `<p class="msg err" style="margin:0">No pude leer la cédula: ${esc(e.message || e)}.</p>`; }
+  leyendo = false;
+}
+$('mi').addEventListener('click', e => { const n = e.target.dataset.num, c = E.ced; if (!n || !c) return; c.otros = [c.numero, ...c.otros.filter(x => x !== n)]; c.numero = n; c.seguro = false; E.v.cc = ''; aplicarCed(); form(); pintar(); });
+$('fi').addEventListener('change', e => { cargarCed([...e.target.files]); e.target.value = ''; });
+const di = $('dropI');
+di.addEventListener('dragover', e => { e.preventDefault(); di.classList.add('over'); });
+di.addEventListener('dragleave', () => di.classList.remove('over'));
+di.addEventListener('drop', e => { e.preventDefault(); di.classList.remove('over'); cargarCed([...e.dataTransfer.files]); });
 $('fx').addEventListener('change', e => { if (e.target.files[0]) cargar(e.target.files[0]); e.target.value = ''; });
 const dr = $('drop');
 dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('over'); });
@@ -373,7 +416,7 @@ $('num').addEventListener('input', e => { const R = E.reg; R.auto = R.deOferta =
 $('num').addEventListener('change', e => { if (!e.target.value.trim()) { E.reg = nuevo().reg; numerar(); } });
 $('nuevoC').onclick = () => {
   if ((E.v.cliente || E.filas.length) && !confirm('¿Empezar un contrato nuevo? Se borra lo que hay en pantalla.')) return;
-  E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m1').textContent = $('m3').textContent = ''; $('dropT').textContent = 'Suelta aquí la oferta o haz clic para elegirla'; $('dropCT').textContent = 'Certificado de Cámara de Comercio'; $('mc').innerHTML = ''; form(); pintar(); numerar();
+  E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m1').textContent = $('m3').textContent = ''; $('dropT').textContent = 'Suelta aquí la oferta o haz clic para elegirla'; $('dropCT').textContent = 'Certificado de Cámara de Comercio'; $('dropIT').textContent = 'Arrastra aquí la cédula'; $('mc').innerHTML = $('mi').innerHTML = ''; form(); pintar(); numerar();
 };
 $('mn').addEventListener('click', async e => {
   if (e.target.id !== 'otraC') return;
