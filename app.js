@@ -430,11 +430,11 @@ let guardados = null, pedido = 0;
 function pintarBusca() {
   if (!guardados) return;
   const q = plano($('busQ').value).split(/\s+/).filter(Boolean), est = document.querySelector('[name=busE]:checked').value;
-  const R = guardados.filter(f => (!est || f.Estado === est) && q.every(p => f._t.includes(p) || (/^[\d.,-]+$/.test(p) && f._n.includes(p.replace(/\D/g, '') || p))));
+  const R = guardados.filter(f => (!est || (est === 'Contrato' ? f.Estado !== 'Cotización' : f.Estado === est)) && q.every(p => f._t.includes(p) || (/^[\d.,-]+$/.test(p) && f._n.includes(p.replace(/\D/g, '') || p))));
   const ver = R.slice(0, 100), n = R.length;
   $('busM').className = 'msg'; $('busM').textContent = !guardados.length ? 'Todavía no hay contratos guardados.' : !n ? 'No encontré ninguno con esos datos.' : (n === 1 ? '1 resultado' : n + ' resultados') + (n > 100 ? '. Se muestran los 100 más recientes; escribe algo más para afinar.' : '');
   $('busR').innerHTML = ver.map(f => {
-    const u = /^https:\/\/salvaenergy\.sharepoint\.com\//.test(f.Enlace || '') ? f.Enlace + (/\.docx$/i.test(f.Enlace) ? '?web=1' : '') : '';
+    const u = /^https:\/\/salvaenergy(-my)?\.sharepoint\.com\//.test(f.Enlace || '') ? f.Enlace + (/\.docx$/i.test(f.Enlace) ? '?web=1' : '') : '';
     const d = [f.Title, f.Estado, f.Fecha, f.Documento, f.Ciudad, f.kWp ? String(f.kWp).replace('.', ',') + ' kWp' : '', f.ValorTotal ? '$\u00a0' + pesos(f.ValorTotal) : '', f.GeneradoPor ? 'por ' + f.GeneradoPor : ''].filter(Boolean);
     return `<li><b>${esc(f.Cliente || 'Sin nombre')}</b><p>${d.map(esc).join(' · ')}</p>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">Abrir</a>` : ''}</li>`;
   }).join('');

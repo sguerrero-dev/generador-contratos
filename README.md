@@ -17,6 +17,7 @@ La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el
 - **Buscar contratos** (arriba a la derecha) busca en esa lista; solo muestra datos a quien entre con una cuenta de Salva.
 - Permisos: la lista y la carpeta dejan a todas las cuentas de Salva ver, agregar y corregir, sin eliminar (nivel *Colaborar sin eliminar*); los invitados externos no entran.
 - Los datos de quien firma por Salva se guardan en `datos-salva-no-borrar.json`, en esa misma carpeta. No van en el código: este repositorio es público.
+- Contratos anteriores: en la misma lista, con estado `Contrato firmado`, `Contrato sin firmar`, `Otrosí…` u `Oferta mercantil`. Su enlace abre el archivo original, así que lo ve quien ya tenga acceso a esa carpeta. No gastan consecutivo.
 - App propia en Entra ID (`contratos-salva`), con permiso delegado `Sites.ReadWrite.All` y `https://sguerrero-dev.github.io/generador-contratos/auth.html` como URI de redirección de tipo *aplicación de página única*.
 
  No subas a este repositorio ofertas ni contratos de clientes.
