@@ -292,6 +292,7 @@ dr.addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('over
 
 // ---------- Consecutivo ----------
 const mn = (t, c = '') => { $('mn').className = 'msg ' + c; $('mn').innerHTML = t; };
+const conCuenta = () => SE.cuenta() ? ` Cuenta: ${esc(SE.cuenta())}. <button type="button" id="otraC">Cambiar</button>` : '';
 let turno = 0;
 async function numerar() { // muestra el número que sigue; queda apartado al descargar
   const R = E.reg, t = ++turno;
@@ -301,7 +302,7 @@ async function numerar() { // muestra el número que sigue; queda apartado al de
   if (!E.v.numCon) { poner('numCon', SE.armar(1)); pintar(); }
   const p = await SE.proximo(); if (t !== turno || E.reg !== R || !R.auto || R.id || R.usado) return;
   poner('numCon', p.num); pintar();
-  mn(p.compartido ? 'Automático. Queda apartado al descargar.' : 'Automático.' + (/falta conectar/.test(p.error?.message) ? ' Falta conectar SharePoint: por ahora se cuenta solo en este navegador.' : ' Al descargar se conecta con SharePoint y se confirma.'));
+  mn(p.compartido ? 'Automático. Queda apartado al descargar.' + conCuenta() : p.error?.code === 'sin-cuenta' ? 'Automático. <button type="button" id="otraC">Entra con tu cuenta de Salva</button> para confirmar el número y guardar en SharePoint.' : 'Automático.' + (/falta conectar/.test(p.error?.message) ? ' Falta conectar SharePoint: por ahora se cuenta solo en este navegador.' : ' Al descargar se conecta con SharePoint y se confirma.'));
 }
 $('num').addEventListener('input', e => { const R = E.reg; R.auto = R.deOferta = false; poner('numCon', e.target.value.trim()); mn(''); pintar(); });
 $('num').addEventListener('change', e => { if (!e.target.value.trim()) { E.reg = nuevo().reg; numerar(); } });
@@ -309,6 +310,10 @@ $('nuevoC').onclick = () => {
   if ((E.v.cliente || E.filas.length) && !confirm('¿Empezar un contrato nuevo? Se borra lo que hay en pantalla.')) return;
   E = nuevo(); undo = []; $('bUndo').disabled = true; activo = null; H.replaceChildren(); $('m1').textContent = $('m3').textContent = ''; $('dropT').textContent = 'Suelta aquí la oferta o haz clic para elegirla'; form(); pintar(); numerar();
 };
+$('mn').addEventListener('click', async e => {
+  if (e.target.id !== 'otraC') return;
+  try { await SE.cambiarCuenta(); if (E.reg.auto && !E.reg.id) E.reg.usado = false; numerar(); } catch (err) { mn('No se pudo entrar: ' + esc(SE.motivo(err)) + '. <button type="button" id="otraC">Intentar de nuevo</button>', 'err'); }
+});
 const datosSP = () => ({ Estado: 'Contrato', Cliente: val('cliente'), Documento: E.tipo === 'empresa' ? val('nit') : val('cc'), Cotizacion: val('numCot'), Fecha: new Date().toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }), kWp: aNum(val('kwp')), ValorTotal: precio() || null, Ciudad: val('ciudadInst'), Telefono: val('tel'), Correo: val('correo') });
 
 // ---------- Descargas ----------
@@ -334,7 +339,7 @@ async function descargar(btn, ext, fn) {
     await bajar(nom, blob);
     if (!falla) try { await SE.adjuntar(R.id, nom, blob); } catch (e) { falla = e; }
     guardar();
-    if (falla) mn(`${R.id ? 'El número quedó guardado, pero el archivo no' : 'No se guardó en SharePoint, y el número podría repetirse en otro computador'}: ${esc(SE.motivo(falla))}. Descárgalo otra vez para reintentar.`, 'err');
+    if (falla) mn(`${R.id ? 'El número quedó guardado, pero el archivo no' : 'No se guardó en SharePoint, y el número podría repetirse en otro computador'}: ${esc(SE.motivo(falla))}. Descárgalo otra vez para reintentar.` + conCuenta(), 'err');
     else mn('Guardado en SharePoint: lista Contratos y carpeta Contratos generados.', 'ok');
     const f = faltantes(); m.className = 'msg ' + (f.length ? 'err' : 'ok');
     m.innerHTML = f.length ? 'Descargado, pero con líneas en blanco por llenar: <span id="faltan">' + f.map(c => `<button data-ir="${c}">${esc(nombreCampo(c))}</button>`).join(', ') + '</span>.' : 'Contrato descargado.';

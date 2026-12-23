@@ -23,15 +23,18 @@ window.SE = (() => {
     const acc = pca.getAllAccounts()[0];
     let r;
     if (acc) { try { r = await pca.acquireTokenSilent({ scopes, account: acc }); } catch (e) {} }
-    if (!r && !ventana) r = await pca.ssoSilent({ scopes }); // sesión de Microsoft 365 ya abierta en el navegador
+    // no se toma sola una sesión abierta: con varias cuentas en el navegador podría escoger la que no es
+    if (!r && !ventana) throw Object.assign(new Error('falta entrar con Microsoft'), { code: 'sin-cuenta' });
     if (!r) r = await pca.acquireTokenPopup({ scopes, ...(acc ? { account: acc } : { prompt: 'select_account' }) });
     cta = r.account; return r.accessToken;
   }
   async function graph(tk, u, o = {}) {
     const r = await fetch(u.startsWith('http') ? u : 'https://graph.microsoft.com/v1.0' + u, { ...o, headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', ...o.headers } });
-    if (!r.ok) throw new Error(r.status === 403 ? 'tu cuenta no tiene permiso en el sitio de SharePoint' : r.status + ' ' + (await r.text()).slice(0, 160));
+    if (!r.ok) throw new Error(r.status === 403 ? `la cuenta ${cta?.username || ''} no tiene permiso en el sitio de SharePoint` : r.status + ' ' + (await r.text()).slice(0, 160));
     return r.status === 204 ? null : r.json();
   }
+  const cuenta = () => cta?.username || '';
+  async function cambiarCuenta() { for (const a of pca?.getAllAccounts() || []) await pca.clearCache({ account: a }); cta = null; await token(LEER, true); }
   let ids;
   async function lista(ventana) {
     const tk = await token(LEER, ventana), g = (u, o) => graph(tk, u, o);
@@ -85,5 +88,5 @@ window.SE = (() => {
   }
   const usarLocal = num => local.set(Math.max(local.get(), nDe(num)));
   const motivo = e => /user_cancelled/i.test(e.errorCode || '') ? 'se cerró el inicio de sesión' : /popup_window|empty_window/i.test(e.errorCode || '') ? 'el navegador bloqueó la ventana de Microsoft; permítela y repite' : e.message || String(e);
-  return { proximo, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
+  return { cuenta, cambiarCuenta, proximo, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
 })();
