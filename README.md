@@ -13,7 +13,8 @@ La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el
 `SE-` + fecha (DDMMAAAA) + consecutivo de mínimo 3 cifras, por ejemplo `SE-23122026001`. El consecutivo sigue de corrido (no vuelve a 001 cada día) y lo comparten contratos y cotizaciones (`generador-diapositivas-solares` carga `consecutivo.js` de aquí). Si la oferta ya trae número `SE-…`, el contrato usa ese mismo. Se aparta al descargar; volver a descargar el mismo contrato no gasta otro.
 
 - Lista **Contratos** y carpeta **Documentos / Contratos generados**, en el sitio Salva Energy – Flujo de Trabajo.
-- **Buscar contratos** (arriba a la derecha) busca en esa lista; solo muestra datos a quien entre con una cuenta con acceso al sitio.
+- **Buscar contratos** (arriba a la derecha) busca en esa lista; solo muestra datos a quien entre con una cuenta de Salva.
+- Permisos: la lista y la carpeta dejan a todas las cuentas de Salva ver, agregar y corregir, sin eliminar (nivel *Colaborar sin eliminar*); los invitados externos no entran.
 - App propia en Entra ID (`contratos-salva`), con permiso delegado `Sites.ReadWrite.All` y `https://sguerrero-dev.github.io/generador-contratos/auth.html` como URI de redirección de tipo *aplicación de página única*.
 
  No subas a este repositorio ofertas ni contratos de clientes.
