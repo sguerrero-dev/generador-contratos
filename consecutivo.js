@@ -34,7 +34,7 @@ window.SE = (() => {
   }
   async function graph(tk, u, o = {}) {
     const r = await fetch(u.startsWith('http') ? u : 'https://graph.microsoft.com/v1.0' + u, { ...o, headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', ...o.headers } });
-    if (!r.ok) throw new Error(r.status === 403 ? `la cuenta ${cta?.username || ''} no tiene permiso para los contratos en SharePoint` : r.status + ' ' + (await r.text()).slice(0, 160));
+    if (!r.ok) throw Object.assign(new Error(r.status === 403 ? `la cuenta ${cta?.username || ''} no tiene permiso para los contratos en SharePoint` : r.status + ' ' + (await r.text()).slice(0, 160)), { status: r.status });
     return r.status === 204 ? null : r.json();
   }
   const cuenta = () => cta?.username || '';
@@ -90,7 +90,16 @@ window.SE = (() => {
     await g(`/drives/${CFG.drive}/root:/${encodeURIComponent(CFG.carpeta)}/${encodeURIComponent(nombre)}:/content`, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type || 'application/octet-stream' } });
     await g(`${base}/${id}/fields`, { method: 'PATCH', body: JSON.stringify({ Enlace: `${CFG.biblioteca}/${encodeURIComponent(CFG.carpeta)}/${encodeURIComponent(nombre)}` }) });
   }
+  // Datos de quien firma por Salva: viven en SharePoint (no en esta página, que es pública) y sirven a todo el equipo
+  const FIJOS = () => `/drives/${CFG.drive}/root:/${encodeURIComponent(CFG.carpeta)}/datos-salva-no-borrar.json`;
+  async function leerSalva() {
+    const { g } = await lista(false); let it;
+    try { it = await g(FIJOS()); } catch (e) { if (e.status === 404) return null; throw e; }
+    const r = await fetch(it['@microsoft.graph.downloadUrl'], { cache: 'no-store' }); if (!r.ok) throw new Error('no se pudieron leer los datos de Salva');
+    return r.json();
+  }
+  async function guardarSalva(d) { const { g } = await lista(true); await g(FIJOS() + ':/content', { method: 'PUT', body: JSON.stringify(d) }); }
   const usarLocal = num => local.set(Math.max(local.get(), nDe(num)));
   const motivo = e => /user_cancelled/i.test(e.errorCode || '') ? 'se cerró el inicio de sesión' : /popup_window|empty_window/i.test(e.errorCode || '') ? 'el navegador bloqueó la ventana de Microsoft; permítela y repite' : e.message || String(e);
-  return { cuenta, cambiarCuenta, proximo, todos, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
+  return { cuenta, cambiarCuenta, leerSalva, guardarSalva, proximo, todos, registrar, adjuntar, usarLocal, armar, nDe, motivo, es: s => RE.test(String(s || '').trim()) };
 })();

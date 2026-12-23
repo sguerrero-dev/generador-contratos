@@ -32,7 +32,7 @@ const GRUPOS = [
   ['Plazos (días calendario)', [['dDis', 'Diseño', '15'], ['dPro', 'Procura', '15'], ['dIns', 'Instalación', '15'], ['dPru', 'Pruebas y puesta en servicio', '8']]],
   ['Garantías (años)', [['garPan', 'Paneles, fabricación', '12'], ['garGen', 'Paneles, producción', '30'], ['garInv', 'Inversores', '10'], ['garMat', 'Materiales e instalación', '2'], ['garEst', 'Estructura', '10']]],
 ];
-const SALVA = [['salvaRep', 'Representante legal', 'Marjorie Katherine Jiménez Guerra', 1], ['salvaCC', 'Cédula (número y ciudad)', '', 1], ['salvaDir', 'Dirección', 'Calle 96 # 46-99 Oficina 103', 1], ['salvaTel', 'Teléfono'], ['salvaCorreo', 'Correo', 'mkjimenez@salva-energy.com']];
+const SALVA = [['salvaRep', 'Representante legal', 'Marjorie Katherine Jiménez Guerra', 1], ['salvaCC', 'Cédula (número y ciudad)', '', 1], ['salvaDir', 'Dirección', 'Calle 96 # 46-99 Oficina 103', 1], ['salvaTel', 'Teléfono', '(605) 3114351788'], ['salvaCorreo', 'Correo', 'mkjimenez@salva-energy.com']];
 const ETQ = {}; [...GRUPOS.flatMap(g => g[1]), ...SALVA].forEach(c => { ETQ[c[0]] = c[1].replace(/ \(vac.*/, ''); });
 ETQ.numCon = 'Contrato No.'; ETQ.bateria = 'Descripción de las baterías'; ETQ.salvaCC = 'Cédula del representante de Salva'; ETQ.salvaTel = 'Teléfono de Salva'; ETQ.cc = 'Cédula del cliente'; ETQ.ccDe = 'Ciudad de expedición de la cédula';
 const HITOS = ['a la firma del presente Contrato con la debida presentación de las pólizas', 'con la llegada de paneles', 'con la llegada de inversores', 'con la puesta en servicio'];
@@ -193,7 +193,7 @@ $('bUndo').onclick = () => { const f = undo.pop(); if (f) { [E.ed, E.del, E.extr
 // ---------- Formulario ----------
 const campo = ([k, l, , w]) => `<label class="f${w ? ' w2' : ''}" data-f="${k}">${esc(l)}<input class="t" id="c-${k}" data-k="${k}" autocomplete="off"></label>`;
 $('campos').innerHTML = GRUPOS.map(([g, cs], i) => `<fieldset><legend>${g}</legend>${i ? '' : '<div class="ops"><label><input type="radio" name="tipo" value="natural"> Persona natural</label><label><input type="radio" name="tipo" value="empresa"> Empresa</label></div>'}<div class="grid">${cs.map(campo).join('')}</div></fieldset>${i === 2 ? '<fieldset><legend>Baterías</legend><div class="ops"><label><input type="checkbox" id="bat"> El contrato incluye baterías</label></div><div class="grid" id="batD">' + campo(['bateria', 'Cantidad, marca y capacidad', '', 1]) + '</div></fieldset><fieldset id="fs-tabla"><legend>Precio</legend><div class="ops"><label><input type="checkbox" id="iva"> Con IVA</label></div><div id="filas"></div><button class="btn sec" id="masF" type="button">Agregar ítem</button><div id="tots"></div></fieldset><fieldset><legend>Forma de pago</legend><div id="pagos"></div><button class="btn sec" id="masP" type="button">Agregar pago</button><p class="msg" id="mp"></p></fieldset>' : ''}`).join('')
-  + `<fieldset><legend>Salva Energy</legend><p class="hint">Se guardan en este navegador para los próximos contratos.</p><div class="grid">${SALVA.map(campo).join('')}</div></fieldset>`;
+  + `<fieldset><legend>Salva Energy</legend><p class="hint">Salen por defecto en todos los contratos.</p><div class="grid">${SALVA.map(campo).join('')}</div><button class="btn sec" id="salvaT" type="button" style="margin-top:12px">Guardar para todo el equipo</button><p class="msg" id="salvaM" role="status"></p></fieldset>`;
 function poner(k, t) { if (k in S) { S[k] = t; try { localStorage.setItem('contratos-salva', JSON.stringify(S)); } catch (e) {} } else E.v[k] = t; const i = $('c-' + k); if (i && i !== document.activeElement) i.value = t; }
 function listas() {
   $('filas').innerHTML = `<div class="fila v cab"><span>Descripción</span><span>${E.iva ? 'Antes de IVA' : 'Valor'}</span><span>${E.iva ? 'Con IVA' : ''}</span><span></span></div>` + E.filas.map((f, i) => `<div class="fila v"><input class="t" id="fd${i}" data-i="${i}" data-q="d" aria-label="Descripción" value="${esc(f.d)}"><input class="t n" id="fa${i}" data-i="${i}" data-q="a" inputmode="numeric" aria-label="Valor antes de IVA" value="${pesos(f.a)}"><input class="t n" id="fc${i}" data-i="${i}" data-q="c" inputmode="numeric" aria-label="Valor con IVA" value="${pesos(f.c)}" ${E.iva ? '' : 'disabled'}><button class="quita" type="button" data-i="${i}" aria-label="Quitar ítem">×</button></div>`).join('');
@@ -335,17 +335,37 @@ dr.addEventListener('dragover', e => { e.preventDefault(); dr.classList.add('ove
 dr.addEventListener('dragleave', () => dr.classList.remove('over'));
 dr.addEventListener('drop', e => { e.preventDefault(); dr.classList.remove('over'); if (e.dataTransfer.files[0]) cargar(e.dataTransfer.files[0]); });
 
+// ---------- Datos de Salva compartidos ----------
+let salvaDe = '';
+async function traerSalva() { // una vez por cuenta; lo guardado para el equipo manda sobre lo de este navegador
+  if (!SE.cuenta() || salvaDe === SE.cuenta()) return; salvaDe = SE.cuenta();
+  try {
+    const d = await SE.leerSalva(); if (!d) return;
+    for (const [k] of SALVA) if (typeof d[k] === 'string' && d[k].trim() && document.activeElement !== $('c-' + k)) poner(k, d[k]);
+    pintar(); $('salvaM').className = 'msg ok'; $('salvaM').textContent = 'Datos guardados para todo el equipo.';
+  } catch (e) { salvaDe = ''; }
+}
+$('salvaT').onclick = async e => {
+  const b = e.currentTarget, m = $('salvaM'), falta = SALVA.filter(([k]) => !val(k)); m.className = 'msg err';
+  if (falta.length) { m.textContent = 'Primero llena: ' + falta.map(c => c[1].toLowerCase()).join(', ') + '.'; return; }
+  b.disabled = true; m.className = 'msg'; m.textContent = 'Guardando…';
+  try { await SE.guardarSalva(Object.fromEntries(SALVA.map(([k]) => [k, val(k)]))); salvaDe = SE.cuenta(); m.className = 'msg ok'; m.textContent = 'Guardado. Ya salen por defecto a todo el equipo.'; }
+  catch (err) { m.className = 'msg err'; m.textContent = 'No se pudo guardar: ' + SE.motivo(err) + '.'; }
+  b.disabled = false;
+};
+
 // ---------- Consecutivo ----------
 const mn = (t, c = '') => { $('mn').className = 'msg ' + c; $('mn').innerHTML = t; };
 const conCuenta = () => SE.cuenta() ? ` Cuenta: ${esc(SE.cuenta())}. <button type="button" id="otraC">Cambiar</button>` : '';
 let turno = 0;
 async function numerar() { // muestra el número que sigue; queda apartado al descargar
   const R = E.reg, t = ++turno;
+  if (R.id || R.deOferta || !R.auto || R.usado) SE.proximo().then(traerSalva); // deja lista la cuenta
   if (R.id) return mn('Guardado en SharePoint.', 'ok');
   if (R.deOferta) return mn('Es el mismo número de la cotización.');
   if (!R.auto || R.usado) return mn(R.usado ? 'Falta guardarlo en SharePoint: se intenta de nuevo al descargar.' : '');
   if (!E.v.numCon) { poner('numCon', SE.armar(1)); pintar(); }
-  const p = await SE.proximo(); if (t !== turno || E.reg !== R || !R.auto || R.id || R.usado) return;
+  const p = await SE.proximo(); traerSalva(); if (t !== turno || E.reg !== R || !R.auto || R.id || R.usado) return;
   poner('numCon', p.num); pintar();
   mn(p.compartido ? 'Automático. Queda apartado al descargar.' + conCuenta() : p.error?.code === 'sin-cuenta' ? 'Automático. <button type="button" id="otraC">Entra con tu cuenta de Salva</button> para confirmar el número y guardar en SharePoint.' : 'Automático.' + (/falta conectar/.test(p.error?.message) ? ' Falta conectar SharePoint: por ahora se cuenta solo en este navegador.' : ' Al descargar se conecta con SharePoint y se confirma.'));
 }

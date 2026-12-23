@@ -16,6 +16,7 @@ La oferta se lee en el navegador y no se envía a ningún lado. Al descargar, el
 - Lista **Contratos** y carpeta **Documentos / Contratos generados**, en el sitio Salva Energy – Flujo de Trabajo.
 - **Buscar contratos** (arriba a la derecha) busca en esa lista; solo muestra datos a quien entre con una cuenta de Salva.
 - Permisos: la lista y la carpeta dejan a todas las cuentas de Salva ver, agregar y corregir, sin eliminar (nivel *Colaborar sin eliminar*); los invitados externos no entran.
+- Los datos de quien firma por Salva se guardan en `datos-salva-no-borrar.json`, en esa misma carpeta. No van en el código: este repositorio es público.
 - App propia en Entra ID (`contratos-salva`), con permiso delegado `Sites.ReadWrite.All` y `https://sguerrero-dev.github.io/generador-contratos/auth.html` como URI de redirección de tipo *aplicación de página única*.
 
  No subas a este repositorio ofertas ni contratos de clientes.
